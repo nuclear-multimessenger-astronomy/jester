@@ -22,7 +22,10 @@ from ..config.schema import (
     MockMassRadiusLikelihoodConfig,
 )
 from .combined import CombinedLikelihood, ZeroLikelihood
-from .gw import GWLikelihood, GWLikelihoodResampled
+from . import gw as gw_module
+from .gw import GWLikelihood, GWLikelihoodResampled, StackedGWLikelihood
+from jesterTOV.inference.base.likelihood import LikelihoodBase
+from jesterTOV.inference.flows.flow import Flow
 from .nicer import NICERLikelihood, NICERKDELikelihood
 from .radio import RadioTimingLikelihood
 from .chieft import ChiEFTLikelihood
@@ -238,22 +241,13 @@ def create_combined_likelihood(
 
         # Use match statement for type narrowing
         match config:
-            # Special handling for GW likelihoods (presampled): create one likelihood per event
+            # Special handling for GW likelihoods (presampled). A single event uses
+            # GWLikelihood; several events are evaluated together by one
+            # StackedGWLikelihood when their flows share an architecture (this
+            # avoids the compile-time and memory cost of one likelihood per event),
+            # and otherwise fall back to one GWLikelihood per event.
             case GWLikelihoodConfig():
-                # Create one GWLikelihood (presampled) per event
-                for event in config.events:
-                    # Get model directory (use preset if not provided)
-                    model_dir = get_gw_model_dir(event)
-
-                    gw_likelihood = GWLikelihood(
-                        event_name=event.name,
-                        model_dir=model_dir,
-                        penalty_value=config.penalty_value,
-                        N_masses_evaluation=config.N_masses_evaluation,
-                        N_masses_batch_size=config.N_masses_batch_size,
-                        seed=config.seed,
-                    )
-                    likelihoods.append(gw_likelihood)
+                likelihoods.extend(_create_gw_likelihoods(config))
 
             # Special handling for GW likelihoods with resampling: create one likelihood per event
             case GWResampledLikelihoodConfig():
@@ -363,3 +357,54 @@ def create_combined_likelihood(
         return likelihoods[0]
     else:
         return CombinedLikelihood(likelihoods)
+
+
+def _create_gw_likelihoods(config: GWLikelihoodConfig) -> list[LikelihoodBase]:
+    """Build the likelihood(s) for a presampled GW config.
+
+    Returns a single ``GWLikelihood`` for one event, a single
+    ``StackedGWLikelihood`` for several events whose flows share an architecture,
+    and one ``GWLikelihood`` per event otherwise. All three give the same total
+    log-likelihood for the same seed.
+    """
+    event_names = [event.name for event in config.events]
+    model_dirs = [get_gw_model_dir(event) for event in config.events]
+
+    def per_event() -> list[LikelihoodBase]:
+        return [
+            GWLikelihood(
+                event_name=name,
+                model_dir=model_dir,
+                penalty_value=config.penalty_value,
+                N_masses_evaluation=config.N_masses_evaluation,
+                N_masses_batch_size=config.N_masses_batch_size,
+                seed=config.seed,
+            )
+            for name, model_dir in zip(event_names, model_dirs)
+        ]
+
+    if len(event_names) == 1:
+        return per_event()
+
+    signatures = {
+        gw_module._flow_architecture_signature(Flow.from_directory(d))
+        for d in model_dirs
+    }
+    if len(signatures) > 1:
+        logger.warning(
+            f"GW events {event_names} use flows with different architectures and "
+            "cannot be stacked; evaluating one GWLikelihood per event instead."
+        )
+        return per_event()
+
+    return [
+        StackedGWLikelihood(
+            event_names=event_names,
+            model_dirs=model_dirs,
+            penalty_value=config.penalty_value,
+            N_masses_evaluation=config.N_masses_evaluation,
+            N_masses_batch_size=config.N_masses_batch_size,
+            event_batch_size=config.event_batch_size,
+            seed=config.seed,
+        )
+    ]

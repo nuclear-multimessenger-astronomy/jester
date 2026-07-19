@@ -62,6 +62,24 @@ When a user asks to change a default value (e.g. `penalty_value`), update **all*
 
 The factory (`likelihoods/factory.py`) passes `config.<field>` through, so no change needed there.
 
+### GW likelihood batching (`StackedGWLikelihood`)
+
+`create_combined_likelihood` builds the GW likelihoods through
+`_create_gw_likelihoods` (`likelihoods/factory.py`):
+- one event: a plain `GWLikelihood` (unchanged behaviour);
+- several events whose flows share an architecture (`_flow_architecture_signature`
+  in `likelihoods/gw.py`): one `StackedGWLikelihood`;
+- several events with different architectures: one `GWLikelihood` per event, with a warning.
+
+`StackedGWLikelihood` stacks the flow weights of all events (`eqx.partition` +
+`jnp.stack`) and evaluates them with one `jax.lax.map` over events
+(`event_batch_size`, default 1) wrapped around the usual map over mass samples
+(`N_masses_batch_size`). A Python loop over per-event likelihoods is unrolled at
+trace time, so compile time and memory under the particle vmap grow with the number
+of events; the stacked version avoids that. Numerically it equals the sum of the
+per-event `GWLikelihood`s for the same seed (tests: `TestStackedGWLikelihood` and
+`TestCombinedLikelihoodFactory` in `tests/test_inference/test_likelihoods.py`).
+
 ### Inference Documentation
 - `docs/inference_index.md` - Navigation hub
 - `docs/inference_quickstart.md` - Quick start guide

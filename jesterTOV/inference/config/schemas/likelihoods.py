@@ -176,7 +176,10 @@ class GWLikelihoodConfig(BaseLikelihoodConfig):
     r"""Gravitational wave likelihood configuration (presampled version).
 
     This is the default GW likelihood that pre-samples masses from the
-    GW posterior for efficient evaluation during MCMC sampling.
+    GW posterior for efficient evaluation during MCMC sampling. With several
+    events whose flows share the same architecture, all events are evaluated as
+    one batched computation (``StackedGWLikelihood``); otherwise one
+    ``GWLikelihood`` is built per event. Both give the same log-likelihood.
 
     Each entry in ``events`` is a :class:`GWEventConfig` that supports three
     modes: using a pre-trained normalizing flow (default), automatically
@@ -234,13 +237,29 @@ class GWLikelihoodConfig(BaseLikelihoodConfig):
     N_masses_evaluation: int = Field(
         default=2000,
         gt=0,
-        description="Number of mass samples to pre-sample from GW posterior",
+        description=(
+            "Number of mass samples to pre-sample from the GW posterior, i.e. "
+            "the size of the Monte Carlo sum this likelihood evaluates."
+        ),
     )
 
     N_masses_batch_size: int = Field(
         default=1000,
         gt=0,
         description="Batch size for jax.lax.map processing of mass grid",
+    )
+
+    event_batch_size: int = Field(
+        default=1,
+        gt=0,
+        description=(
+            "Batch size for jax.lax.map processing of GW events when several "
+            "events are stacked into one StackedGWLikelihood. The default of 1 "
+            "(a plain jax.lax.scan over events) keeps memory flat under the outer "
+            "particle vmap of the SMC sampler as the number of events grows. "
+            "Values >= the number of events disable chunking. Unused for a "
+            "single event. See StackedGWLikelihood docstring for details."
+        ),
     )
 
     seed: int = Field(

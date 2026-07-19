@@ -280,7 +280,7 @@ Constrain the EOS using gravitational wave observations of binary neutron star m
 
 **Description:**
 
-**Default GW likelihood** (presampled version): pre-samples masses from the GW posterior for efficient evaluation. Recommended for production use. See {class}`~jesterTOV.inference.likelihoods.gw.GWLikelihood` for the full API. For information on training flows from bilby results or NPZ files, see {doc}`training_flows`.
+**Default GW likelihood** (presampled version): pre-samples masses from the GW posterior for efficient evaluation. Recommended for production use. See {class}`~jesterTOV.inference.likelihoods.gw.GWLikelihood` for the full API. With several events whose flows share an architecture, all events are evaluated as one batched computation via {class}`~jesterTOV.inference.likelihoods.gw.StackedGWLikelihood` (same result, cheaper to compile). For information on training flows from bilby results or NPZ files, see {doc}`training_flows`.
 
 **GWEventConfig fields** (each entry in `events`):
 
