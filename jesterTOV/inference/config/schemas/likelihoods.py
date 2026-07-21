@@ -268,6 +268,17 @@ class GWLikelihoodConfig(BaseLikelihoodConfig):
         description="Random seed for reproducible mass sampling from GW posterior",
     )
 
+    use_float32: bool = Field(
+        default=False,
+        description=(
+            "Evaluate the flows in float32 instead of the default float64, which "
+            "was measured to be 1.9-2.8x faster on a GPU in production-sized runs. "
+            "Only supported for flow_type='masked_autoregressive_flow' with "
+            "transformer_type='rational_quadratic_spline'; other architectures "
+            "raise an error at construction. Training is unaffected."
+        ),
+    )
+
 
 class GWResampledLikelihoodConfig(BaseLikelihoodConfig):
     """Gravitational wave likelihood configuration (legacy resampled version).

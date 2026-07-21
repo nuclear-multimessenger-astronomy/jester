@@ -265,6 +265,7 @@ Constrain the EOS using gravitational wave observations of binary neutron star m
   N_masses_evaluation: 2000     # Number of mass samples to pre-sample (optional, default: 2000)
   N_masses_batch_size: 1000     # Batch size for processing (optional, default: 1000)
   seed: 42                      # Random seed for mass sampling (optional, default: 42)
+  use_float32: false            # Evaluate flows in float32 instead of float64 (optional, default: false)
 ```
 
 **Field Details:**
@@ -277,6 +278,7 @@ Constrain the EOS using gravitational wave observations of binary neutron star m
 - **`N_masses_evaluation`** (`int`, default: `2000`) - Number of mass samples to pre-sample from the GW posterior
 - **`N_masses_batch_size`** (`int`, default: `1000`) - Batch size for jax.lax.map processing of mass grid
 - **`seed`** (`int`, default: `42`) - Random seed for mass pre-sampling from GW posterior
+- **`use_float32`** (`bool`, default: `false`) - Evaluate the flows in float32 instead of the default float64. For now, this is only verified for flows using `flow_type="masked_autoregressive_flow"` with `transformer_type="rational_quadratic_spline"` - other architectures need verification and are not supported yet. Training is unaffected either way; this only changes how an already-trained flow is loaded and evaluated.
 
 **Description:**
 

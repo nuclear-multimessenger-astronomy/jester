@@ -7,7 +7,7 @@ from jaxtyping import Array, Float
 from jax.scipy.special import logsumexp
 
 from jesterTOV.inference.base.likelihood import LikelihoodBase
-from jesterTOV.inference.flows.flow import Flow
+from jesterTOV.inference.flows.flow import Flow, disable_x64
 from jesterTOV.logging_config import get_logger
 
 logger = get_logger("jester")
@@ -193,6 +193,9 @@ class GWLikelihood(LikelihoodBase):
     seed : int, optional
         Random seed for mass pre-sampling (default: 42)
         Fixed seed ensures reproducibility across runs
+    use_float32 : bool, optional
+        Evaluate the flow in float32 instead of float64 (default: False). Only
+        validated for rational-quadratic-spline masked autoregressive flows.
 
     Attributes
     ----------
@@ -246,6 +249,7 @@ class GWLikelihood(LikelihoodBase):
     N_masses_evaluation: int
     N_masses_batch_size: int
     seed: int
+    use_float32: bool
     flow: Flow
     fixed_mass_samples: Float[Array, "n_samples 2"]
 
@@ -257,6 +261,7 @@ class GWLikelihood(LikelihoodBase):
         N_masses_evaluation: int = 2000,
         N_masses_batch_size: int = 1000,
         seed: int = 42,
+        use_float32: bool = False,
     ) -> None:
         super().__init__()
         self.event_name = event_name
@@ -265,10 +270,13 @@ class GWLikelihood(LikelihoodBase):
         self.N_masses_evaluation = N_masses_evaluation
         self.N_masses_batch_size = N_masses_batch_size
         self.seed = seed
+        self.use_float32 = use_float32
 
         # Load Flow model for this event
         logger.info(f"Loading NF model for {event_name} from {model_dir}")
-        self.flow = Flow.from_directory(model_dir)
+        self.flow = Flow.from_directory(
+            model_dir, dtype="float32" if use_float32 else "float64"
+        )
         logger.info(f"Loaded NF model for {event_name}")
 
         # Pre-sample masses ONCE at initialization
@@ -276,7 +284,13 @@ class GWLikelihood(LikelihoodBase):
             f"Pre-sampling {N_masses_evaluation} mass pairs with seed={seed} for {event_name}"
         )
         key = jax.random.key(seed)
-        samples = self.flow.sample(key, (N_masses_evaluation,))
+        # For float32, sampling must run under disable_x64() as well, otherwise
+        # the samples are silently promoted to float64.
+        if use_float32:
+            with disable_x64():
+                samples = self.flow.sample(key, (N_masses_evaluation,))
+        else:
+            samples = self.flow.sample(key, (N_masses_evaluation,))
         # Extract only (m1, m2), discard Lambda values from flow
         self.fixed_mass_samples = samples[:, :2]  # Shape: [N, 2]
         logger.info(
@@ -346,9 +360,21 @@ class GWLikelihood(LikelihoodBase):
 
         # Use jax.lax.map with batching for memory-efficient processing
         # Process all pre-sampled mass pairs
-        all_logprobs = jax.lax.map(
-            process_sample, self.fixed_mass_samples, batch_size=self.N_masses_batch_size
-        )
+        # For float32, disable_x64() must wrap the whole map over mass samples,
+        # not only flow.log_prob, so that it also works under the sampler's vmap.
+        if self.use_float32:
+            with disable_x64():
+                all_logprobs = jax.lax.map(
+                    process_sample,
+                    self.fixed_mass_samples,
+                    batch_size=self.N_masses_batch_size,
+                )
+        else:
+            all_logprobs = jax.lax.map(
+                process_sample,
+                self.fixed_mass_samples,
+                batch_size=self.N_masses_batch_size,
+            )
 
         # Take logsumexp over all pre-sampled mass pairs
         log_likelihood = logsumexp(all_logprobs) - jnp.log(self.N_masses_evaluation)
@@ -430,6 +456,9 @@ class StackedGWLikelihood(LikelihoodBase):
         processes all events in one batch.
     seed : int, optional
         Random seed for mass pre-sampling, shared by all events (default: 42).
+    use_float32 : bool, optional
+        Evaluate the flows in float32 instead of float64 (default: False). This only
+        changes how the trained flows are loaded and evaluated, not training.
 
     Raises
     ------
@@ -451,6 +480,7 @@ class StackedGWLikelihood(LikelihoodBase):
                 - name: "GW190425"
               N_masses_evaluation: 2000  # Default value
               event_batch_size: 1        # Default value
+              use_float32: false         # Default value
     """
 
     event_names: list[str]
@@ -460,6 +490,7 @@ class StackedGWLikelihood(LikelihoodBase):
     event_batch_size: int
     seed: int
     standardization_method: str
+    use_float32: bool
 
     def __init__(
         self,
@@ -470,6 +501,7 @@ class StackedGWLikelihood(LikelihoodBase):
         N_masses_batch_size: int = 1000,
         event_batch_size: int | None = 1,
         seed: int = 42,
+        use_float32: bool = False,
     ) -> None:
         super().__init__()
         if len(event_names) != len(model_dirs):
@@ -484,12 +516,15 @@ class StackedGWLikelihood(LikelihoodBase):
         self.N_masses_batch_size = N_masses_batch_size
         self.event_batch_size = event_batch_size or len(event_names)
         self.seed = seed
+        self.use_float32 = use_float32
 
         logger.info(
             f"Loading NF models for {len(event_names)} GW events "
-            f"(stacked/batched evaluation, event_batch_size={self.event_batch_size})"
+            f"(stacked/batched evaluation, event_batch_size={self.event_batch_size}, "
+            f"use_float32={self.use_float32})"
         )
-        flows = [Flow.from_directory(d) for d in model_dirs]
+        _dtype = "float32" if use_float32 else "float64"
+        flows = [Flow.from_directory(d, dtype=_dtype) for d in model_dirs]
 
         # Fail fast with a clear message if architectures don't match, rather than
         # a confusing jax.tree_util error from jnp.stack deep inside __init__.
@@ -543,9 +578,19 @@ class StackedGWLikelihood(LikelihoodBase):
             samples = std_samples * scale + loc
             return samples[:, :2]  # (m1, m2) only
 
-        self._fixed_mass_samples: Float[Array, "n_events n_samples 2"] = jax.vmap(
-            sample_one_event
-        )(self._stacked_dynamic, self._loc, self._scale)
+        # For float32, this pre-sampling must run inside the same disable_x64()
+        # scope as the flow construction above. Doing only the weight-loading
+        # under disable_x64() but not this vmap silently raises to float64
+        vmapped_sample = jax.vmap(sample_one_event)
+        sample_args = (self._stacked_dynamic, self._loc, self._scale)
+        if self.use_float32:
+            with disable_x64():
+                fixed_mass_samples = vmapped_sample(*sample_args)
+        else:
+            fixed_mass_samples = vmapped_sample(*sample_args)
+        self._fixed_mass_samples: Float[Array, "n_events n_samples 2"] = (
+            fixed_mass_samples
+        )
 
         logger.info(f"Pre-sampled and stacked flows for {len(event_names)} GW events")
 
@@ -594,9 +639,21 @@ class StackedGWLikelihood(LikelihoodBase):
                 penalty_m2 = jnp.where(m2 > mtov, self.penalty_value, 0.0)
                 return logpdf + penalty_m1 + penalty_m2
 
-            all_logprobs = jax.lax.map(
-                process_sample, mass_samples, batch_size=self.N_masses_batch_size
-            )
+            # For float32, disable_x64() must wrap the ENTIRE per-event mass-sample
+            # map, not just the innermost flow.log_prob call. Wrapping only the
+            # innermost call breaks once this is embedded under the sampler's own
+            # outer vmap over particles (which every SMC production run has).
+            if self.use_float32:
+                with disable_x64():
+                    all_logprobs = jax.lax.map(
+                        process_sample,
+                        mass_samples,
+                        batch_size=self.N_masses_batch_size,
+                    )
+            else:
+                all_logprobs = jax.lax.map(
+                    process_sample, mass_samples, batch_size=self.N_masses_batch_size
+                )
             return logsumexp(all_logprobs) - jnp.log(n_masses_evaluation)
 
         per_event_loglike = jax.lax.map(

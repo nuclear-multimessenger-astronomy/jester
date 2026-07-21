@@ -379,6 +379,7 @@ def _create_gw_likelihoods(config: GWLikelihoodConfig) -> list[LikelihoodBase]:
                 N_masses_evaluation=config.N_masses_evaluation,
                 N_masses_batch_size=config.N_masses_batch_size,
                 seed=config.seed,
+                use_float32=config.use_float32,
             )
             for name, model_dir in zip(event_names, model_dirs)
         ]
@@ -406,5 +407,6 @@ def _create_gw_likelihoods(config: GWLikelihoodConfig) -> list[LikelihoodBase]:
             N_masses_batch_size=config.N_masses_batch_size,
             event_batch_size=config.event_batch_size,
             seed=config.seed,
+            use_float32=config.use_float32,
         )
     ]

@@ -712,9 +712,16 @@ def _save_toy_flow(
     nn_width: int = 8,
     nn_depth: int = 2,
     standardize: bool = False,
+    transformer_type: str = "affine",
 ):
     """Build and save a tiny masked_autoregressive_flow (dim=4) to `output_dir`,
     loadable via ``Flow.from_directory`` -- a stand-in for a trained GW-event flow.
+
+    transformer_type defaults to "affine" (unrelated to float32 support -- just
+    the historical default for these lightweight tests). Float32 tests must
+    pass transformer_type="rational_quadratic_spline", the only transformer
+    the float32 recipe has been validated against (see
+    jesterTOV.inference.flows.flow._validate_float32_architecture).
     """
     from jesterTOV.inference.flows.flow import create_flow
     from jesterTOV.inference.flows.train_flow import save_model
@@ -728,7 +735,7 @@ def _save_toy_flow(
         "flow_layers": 1,
         "invert": True,
         "cond_dim": None,
-        "transformer_type": "affine",
+        "transformer_type": transformer_type,
         "transformer_knots": 4,
         "transformer_interval": 4.0,
     }
@@ -751,7 +758,7 @@ def _save_toy_flow(
 class TestStackedGWLikelihood:
     """Test StackedGWLikelihood: batched/stacked evaluation of many GW events,
     replacing one GWLikelihood per event with a single lax.map-based computation.
-    See likelihoods/gw.py::StackedGWLikelihood docstring and dev/FINDINGS.md
+    See the likelihoods/gw.py::StackedGWLikelihood docstring
     (Part 4) for the motivating memory/compile-time issue.
     """
 
@@ -798,7 +805,7 @@ class TestStackedGWLikelihood:
 
     def test_event_batch_size_does_not_change_result(self, tmp_path):
         """Chunking the event axis differently must not change the answer, only
-        how much is materialized concurrently (see dev/FINDINGS.md Part 4)."""
+        how much is materialized concurrently."""
         n_events = 4
         model_dirs = [
             _save_toy_flow(tmp_path / f"event_{i}", seed=i) for i in range(n_events)
@@ -825,7 +832,7 @@ class TestStackedGWLikelihood:
 
     def test_default_event_batch_size_is_one(self, tmp_path):
         """The default must be the safe (scan-over-events) choice, matching
-        GWLikelihood.N_masses_batch_size's default - see dev/FINDINGS.md Part 4."""
+        GWLikelihood.N_masses_batch_size's default."""
         model_dirs = [_save_toy_flow(tmp_path / "event_0", seed=0)]
         likelihood = StackedGWLikelihood(
             event_names=["event_0"],
@@ -846,6 +853,133 @@ class TestStackedGWLikelihood:
                 model_dirs=[str(model_dir_a), str(model_dir_b)],
                 N_masses_evaluation=10,
                 N_masses_batch_size=5,
+            )
+
+    def test_use_float32_matches_float64_at_shared_sample_points(self, tmp_path):
+        """use_float32=True must agree with the float64 default, at the level
+        that actually isolates correctness of the recipe: evaluated at the same
+        mass-sample points. (Comparing raw evaluate() output directly between
+        independently-constructed float64 and float32 likelihoods is NOT a
+        reliable test here -- each self-samples its own mass grid via
+        flow.sample() at construction, and for an untrained/random-weight toy
+        flow those draws can diverge substantially between precisions, which
+        is expected numerical behaviour for a poorly-conditioned function, not
+        a bug. See this test's
+        construction below for how that was found and isolated.)
+        """
+        model_dirs = [
+            _save_toy_flow(
+                tmp_path / f"event_{i}",
+                seed=i,
+                transformer_type="rational_quadratic_spline",
+                standardize=True,
+            )
+            for i in range(2)
+        ]
+        event_names = ["event_0", "event_1"]
+
+        lik64 = StackedGWLikelihood(
+            event_names=event_names,
+            model_dirs=[str(d) for d in model_dirs],
+            N_masses_evaluation=20,
+            N_masses_batch_size=5,
+            event_batch_size=2,
+            seed=42,
+            use_float32=False,
+        )
+        lik32 = StackedGWLikelihood(
+            event_names=event_names,
+            model_dirs=[str(d) for d in model_dirs],
+            N_masses_evaluation=20,
+            N_masses_batch_size=5,
+            event_batch_size=2,
+            seed=42,
+            use_float32=True,
+        )
+        # Force both to evaluate at the SAME mass-sample points, isolating the
+        # log_prob computation itself from self-sampling divergence.
+        object.__setattr__(
+            lik32, "_fixed_mass_samples", lik64._fixed_mass_samples.astype(jnp.float32)
+        )
+
+        masses_eos = jnp.linspace(1.0, 2.2, 100)
+        lambdas_eos = jnp.linspace(2000.0, 10.0, 100)
+        params = {"masses_EOS": masses_eos, "Lambdas_EOS": lambdas_eos}
+
+        result64 = lik64.evaluate(params)
+        result32 = lik32.evaluate(params)
+
+        assert jnp.isfinite(result64)
+        assert jnp.isfinite(result32)
+        assert jnp.allclose(result64, result32, atol=1e-3)
+
+    def test_use_float32_output_is_genuinely_float32(self, tmp_path):
+        """evaluate() must actually return a float32 array when use_float32=True,
+        not silently upcast (the specific failure mode this recipe avoids)."""
+        model_dirs = [
+            _save_toy_flow(
+                tmp_path / "event_0",
+                seed=0,
+                transformer_type="rational_quadratic_spline",
+            )
+        ]
+        likelihood = StackedGWLikelihood(
+            event_names=["event_0"],
+            model_dirs=[str(model_dirs[0])],
+            N_masses_evaluation=10,
+            use_float32=True,
+        )
+        masses_eos = jnp.linspace(1.0, 2.2, 100)
+        lambdas_eos = jnp.linspace(2000.0, 10.0, 100)
+        params = {"masses_EOS": masses_eos, "Lambdas_EOS": lambdas_eos}
+
+        result = likelihood.evaluate(params)
+        assert result.dtype == jnp.float32
+
+    def test_use_float32_survives_outer_jit_vmap(self, tmp_path):
+        """evaluate() must work when embedded in an outer jax.jit(jax.vmap(...)),
+        matching how the real SMC sampler always wraps the whole log-posterior
+        (jesterTOV.inference.samplers.blackjax.base._create_loglikelihood_fn_from_dict).
+        This specific placement is load-bearing: wrapping disable_x64() around
+        only the innermost flow.log_prob call (rather than the whole per-event
+        mass-sample map, as evaluate() does) breaks under a real outer vmap.
+        """
+        model_dirs = [
+            _save_toy_flow(
+                tmp_path / "event_0",
+                seed=0,
+                transformer_type="rational_quadratic_spline",
+            )
+        ]
+        likelihood = StackedGWLikelihood(
+            event_names=["event_0"],
+            model_dirs=[str(model_dirs[0])],
+            N_masses_evaluation=10,
+            use_float32=True,
+        )
+        n_particles = 3
+        masses_eos = jnp.tile(jnp.linspace(1.0, 2.2, 100)[None], (n_particles, 1))
+        lambdas_eos = jnp.tile(jnp.linspace(2000.0, 10.0, 100)[None], (n_particles, 1))
+
+        def evaluate_one(masses, lambdas):
+            return likelihood.evaluate({"masses_EOS": masses, "Lambdas_EOS": lambdas})
+
+        result = jax.jit(jax.vmap(evaluate_one))(masses_eos, lambdas_eos)
+        assert result.shape == (n_particles,)
+        assert jnp.all(jnp.isfinite(result))
+        assert result.dtype == jnp.float32
+
+    def test_use_float32_unsupported_architecture_raises_clear_error(self, tmp_path):
+        """use_float32=True for an unvalidated architecture (the default
+        affine transformer here) must raise a clear error, not silently
+        attempt an unverified recipe."""
+        model_dirs = [_save_toy_flow(tmp_path / "event_0", seed=0)]  # default: affine
+        with pytest.raises(ValueError, match="transformer_type"):
+            StackedGWLikelihood(
+                event_names=["event_0"],
+                model_dirs=[str(model_dirs[0])],
+                N_masses_evaluation=10,
+                use_float32=True,
             )
 
     def test_penalty_applied_beyond_mtov(self, tmp_path):
@@ -1031,14 +1165,98 @@ class TestLikelihoodFactory:
             )
 
 
+class TestGWLikelihoodFloat32:
+    """use_float32 on the single-event GWLikelihood, mirroring StackedGWLikelihood."""
+
+    @staticmethod
+    def _params(n_particles=None):
+        masses = jnp.linspace(1.0, 2.2, 100)
+        lambdas = jnp.linspace(2000.0, 10.0, 100)
+        if n_particles is not None:
+            masses = jnp.tile(masses[None], (n_particles, 1))
+            lambdas = jnp.tile(lambdas[None], (n_particles, 1))
+        return masses, lambdas
+
+    def test_matches_float64_at_shared_sample_points(self, tmp_path):
+        model_dir = _save_toy_flow(
+            tmp_path / "event_0",
+            seed=0,
+            transformer_type="rational_quadratic_spline",
+            standardize=True,
+        )
+        lik64 = GWLikelihood("event_0", str(model_dir), N_masses_evaluation=20)
+        lik32 = GWLikelihood(
+            "event_0", str(model_dir), N_masses_evaluation=20, use_float32=True
+        )
+        object.__setattr__(
+            lik32, "fixed_mass_samples", lik64.fixed_mass_samples.astype(jnp.float32)
+        )
+        masses, lambdas = self._params()
+        params = {"masses_EOS": masses, "Lambdas_EOS": lambdas}
+        result64 = lik64.evaluate(params)
+        result32 = lik32.evaluate(params)
+        assert jnp.isfinite(result64) and jnp.isfinite(result32)
+        assert jnp.allclose(result64, result32, atol=1e-3)
+
+    def test_float32_survives_outer_jit_vmap(self, tmp_path):
+        model_dir = _save_toy_flow(
+            tmp_path / "event_0", seed=0, transformer_type="rational_quadratic_spline"
+        )
+        likelihood = GWLikelihood(
+            "event_0", str(model_dir), N_masses_evaluation=10, use_float32=True
+        )
+        masses, lambdas = self._params(n_particles=3)
+
+        def evaluate_one(m, lam):
+            return likelihood.evaluate({"masses_EOS": m, "Lambdas_EOS": lam})
+
+        result = jax.jit(jax.vmap(evaluate_one))(masses, lambdas)
+        assert result.shape == (3,)
+        assert jnp.all(jnp.isfinite(result))
+        assert result.dtype == jnp.float32
+
+    def test_float64_default_is_float64(self, tmp_path):
+        model_dir = _save_toy_flow(
+            tmp_path / "event_0", seed=0, transformer_type="rational_quadratic_spline"
+        )
+        likelihood = GWLikelihood("event_0", str(model_dir), N_masses_evaluation=10)
+        masses, lambdas = self._params()
+        result = likelihood.evaluate({"masses_EOS": masses, "Lambdas_EOS": lambdas})
+        assert result.dtype == jnp.float64
+
+    def test_unsupported_architecture_raises_clear_error(self, tmp_path):
+        model_dir = _save_toy_flow(tmp_path / "event_0", seed=0)  # affine
+        with pytest.raises(ValueError, match="transformer_type"):
+            GWLikelihood(
+                "event_0", str(model_dir), N_masses_evaluation=10, use_float32=True
+            )
+
+
 class TestCombinedLikelihoodFactory:
     """Test create_combined_likelihood factory function."""
+
+    def test_create_gw_likelihood_passes_use_float32(self, monkeypatch):
+        """use_float32 from the config must reach the GW likelihood."""
+        from jesterTOV.inference.likelihoods import factory as factory_module
+
+        captured = {}
+
+        class FakeGWLikelihood:
+            def __init__(self, **kwargs):
+                captured.update(kwargs)
+
+        monkeypatch.setattr(factory_module, "GWLikelihood", FakeGWLikelihood)
+        config = schema.GWLikelihoodConfig(
+            events=[schema.GWEventConfig(name="GW170817")], use_float32=True
+        )
+        factory.create_combined_likelihood([config])
+        assert captured["use_float32"] is True
 
     def test_create_gw_likelihood_builds_stacked_gw_likelihood(self):
         """GWLikelihoodConfig must go through StackedGWLikelihood (not one
         GWLikelihood per event) - see likelihoods/gw.py::StackedGWLikelihood and
-        dev/FINDINGS.md Part 4. Uses the real shipped GW170817/GW190425 presets,
-        which share architecture (verified in dev/FINDINGS.md Part 4), so they
+        Uses the real shipped GW170817/GW190425 presets,
+        which share architecture, so they
         must stack without error and match summing individual GWLikelihoods.
         """
         config = schema.GWLikelihoodConfig(
