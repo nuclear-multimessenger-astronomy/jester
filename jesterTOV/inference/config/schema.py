@@ -65,6 +65,7 @@ from .schemas.samplers import (
     BaseSamplerConfig,
     BlackJAXNSAWConfig,
     SMCRandomWalkSamplerConfig,
+    SMCPartialPosteriorsSamplerConfig,
     EOSReweightingConfig,
     SamplerConfig,
 )
@@ -262,6 +263,7 @@ __all__ = [
     "BaseSamplerConfig",
     "BlackJAXNSAWConfig",
     "SMCRandomWalkSamplerConfig",
+    "SMCPartialPosteriorsSamplerConfig",
     "EOSReweightingConfig",
     "SamplerConfig",
     # Other

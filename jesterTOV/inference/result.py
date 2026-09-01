@@ -21,6 +21,7 @@ logger = get_logger("jester")
 
 SamplerType = Literal[
     "blackjax_smc_rw",
+    "blackjax_smc_ibis",
     "blackjax_ns_aw",
     "eos_reweighting",
 ]
@@ -126,6 +127,8 @@ class InferenceResult:
         sampler_class_name = sampler.__class__.__name__
         if "SMCRandomWalk" in sampler_class_name:
             sampler_type = "blackjax_smc_rw"
+        elif "IBIS" in sampler_class_name:
+            sampler_type = "blackjax_smc_ibis"
         elif "NS" in sampler_class_name or "NestedSampling" in sampler_class_name:
             sampler_type = "blackjax_ns_aw"
         else:
@@ -209,6 +212,36 @@ class InferenceResult:
                 histories["refreshed_history"] = np.array(
                     smc_metadata["refreshed_history"]
                 )
+
+        elif sampler_type == "blackjax_smc_ibis":
+            # IBIS: Get metadata from sampler.metadata dict
+            ibis_metadata = sampler.metadata  # type: ignore[attr-defined]
+
+            # Add IBIS-specific metadata
+            metadata.update(
+                {
+                    "n_particles": int(ibis_metadata["n_particles"]),
+                    "n_events": int(ibis_metadata["n_events"]),
+                    "n_batches": int(ibis_metadata["n_batches"]),
+                    "ess_threshold": float(ibis_metadata["ess_threshold"]),
+                    "logZ": float(ibis_metadata["logZ"]),
+                    "logZ_err": float(ibis_metadata["logZ_err"]),
+                }
+            )
+
+            # Extract histories
+            histories = {
+                "batch_boundaries": np.array(ibis_metadata["batch_boundaries"]),
+                "cheap_reweight_ess_history": np.array(
+                    ibis_metadata["cheap_reweight_ess_history"]
+                ),
+                "cheap_reweight_logZ_increment_history": np.array(
+                    ibis_metadata["cheap_reweight_logZ_increment_history"]
+                ),
+                "cumulative_logZ_history": np.array(
+                    ibis_metadata["cumulative_logZ_history"]
+                ),
+            }
 
         elif sampler_type == "blackjax_ns_aw":
             # NS-AW: Get metadata from sampler.metadata dict
@@ -792,6 +825,17 @@ class InferenceResult:
             lines.append(
                 f"  Mean acceptance: {'?' if mean_acc is None else f'{mean_acc:.3f}'}"
             )
+            if "logZ" in self.metadata:
+                lines.append(f"  Evidence: log(Z) = {self.metadata.get('logZ', 0):.2f}")
+
+        elif self.sampler_type == "blackjax_smc_ibis":
+            lines.append("\nBlackJAX IBIS (partial posteriors) Configuration:")
+            lines.append(f"  Particles: {self.metadata.get('n_particles', '?')}")
+            lines.append(f"  Events assimilated: {self.metadata.get('n_events', '?')}")
+            lines.append(
+                f"  SMC batches triggered: {self.metadata.get('n_batches', '?')}"
+            )
+            lines.append(f"  ESS threshold: {self.metadata.get('ess_threshold', '?')}")
             if "logZ" in self.metadata:
                 lines.append(f"  Evidence: log(Z) = {self.metadata.get('logZ', 0):.2f}")
 
