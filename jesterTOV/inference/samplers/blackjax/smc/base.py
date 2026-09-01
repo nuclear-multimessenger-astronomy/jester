@@ -365,6 +365,15 @@ class BlackjaxSMCSampler(BlackjaxSampler):
         """
         start_time = time.time()
 
+        # Cast the outputs of both functions to the particle dtype. A likelihood may compute in
+        # float32 internally (e.g. GW flows with use_float32). blackjax derives the new weights
+        # from the log likelihood alone, so a float32 log L (an IBIS batch made only of float32
+        # GW events) would turn the weights into float32 and break the loop carry.
+        _dtype = initial_particles_flat.dtype
+        _raw_logprior_fn, _raw_loglikelihood_fn = logprior_fn, loglikelihood_fn
+        logprior_fn = lambda x: jnp.asarray(_raw_logprior_fn(x)).astype(_dtype)  # type: ignore[assignment]  # noqa: E731
+        loglikelihood_fn = lambda x: jnp.asarray(_raw_loglikelihood_fn(x)).astype(_dtype)  # type: ignore[assignment]  # noqa: E731
+
         # Create posterior for kernels that need it during setup
         logposterior_fn = lambda x: logprior_fn(x) + loglikelihood_fn(x)
 
