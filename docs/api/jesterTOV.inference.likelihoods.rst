@@ -13,6 +13,7 @@ Gravitational Wave Likelihoods
 
    gw.GWLikelihood
    gw.StackedGWLikelihood
+   gw.ConditionalGWLikelihood
 
 X-ray Timing Likelihoods
 -------------------------

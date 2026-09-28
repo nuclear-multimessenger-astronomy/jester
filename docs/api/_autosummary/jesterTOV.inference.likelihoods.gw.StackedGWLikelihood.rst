@@ -15,6 +15,9 @@
    
       ~StackedGWLikelihood.__init__
       ~StackedGWLikelihood.evaluate
+      ~StackedGWLikelihood.evaluate_per_event
+      ~StackedGWLikelihood.evaluate_single_event
+      ~StackedGWLikelihood.subset
    
    
 
