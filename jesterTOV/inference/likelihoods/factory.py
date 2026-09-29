@@ -21,7 +21,7 @@ from ..config.schema import (
 )
 from .combined import CombinedLikelihood, ZeroLikelihood
 from . import gw as gw_module
-from .gw import GWLikelihood, StackedGWLikelihood
+from .gw import GWLikelihood, StackedConditionalGWLikelihood, StackedGWLikelihood
 from jesterTOV.inference.base.likelihood import LikelihoodBase
 from jesterTOV.inference.flows.batched import supports_batched_log_prob
 from jesterTOV.inference.flows.flow import Flow
@@ -330,10 +330,31 @@ def _create_gw_likelihoods(config: GWLikelihoodConfig) -> list[LikelihoodBase]:
     an architecture, and for one event whose flow supports the batched flow
     evaluation (``flows.batched.supports_batched_log_prob``, true for every flow
     shipped with jester). Otherwise one ``GWLikelihood`` per event. All give the
-    same total log-likelihood for the same seed.
+    same total log-likelihood for the same seed. A config whose events set
+    ``posterior_file`` (conditional flows) gives one ``StackedConditionalGWLikelihood``.
     """
     event_names = [event.name for event in config.events]
     model_dirs = [get_gw_model_dir(event) for event in config.events]
+
+    if config.is_conditional:
+        # Conditional flows p(Lambda_1, Lambda_2 | m1, m2); the masses are bootstrap-resampled
+        # from each event's posterior file.
+        return [
+            StackedConditionalGWLikelihood(
+                event_names=event_names,
+                posterior_files=[
+                    str(Path(event.posterior_file).resolve())  # type: ignore[arg-type]
+                    for event in config.events
+                ],
+                conditional_model_dirs=model_dirs,
+                penalty_value=config.penalty_value,
+                N_masses_evaluation=config.N_masses_evaluation,
+                N_masses_batch_size=config.N_masses_batch_size,
+                event_batch_size=config.event_batch_size,
+                seed=config.seed,
+                use_float32=config.use_float32,
+            )
+        ]
 
     def per_event() -> list[LikelihoodBase]:
         return [
