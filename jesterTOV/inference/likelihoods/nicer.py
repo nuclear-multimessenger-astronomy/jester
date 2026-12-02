@@ -9,6 +9,7 @@ This module provides two implementations:
 import jax
 import jax.numpy as jnp
 import numpy as np
+from pathlib import Path
 from jax.scipy.stats import gaussian_kde
 from jaxtyping import Array, Float
 from jax.scipy.special import logsumexp
@@ -19,6 +20,52 @@ from jesterTOV.logging_config import get_logger
 from jesterTOV.inference.flows.flow import Flow
 
 logger = get_logger("jester")
+
+#: Repository root, used to resolve flow paths given relative to it.
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+def _resolve_repo_path(path: str, what: str) -> str:
+    """Resolve ``path`` against the working directory, then the repository root.
+
+    Paths in the documentation are given relative to the root of the JESTER
+    repository (e.g. ``jesterTOV/inference/flows/models/nicer/j0437/stammler``),
+    so that they can be copied into a config file regardless of where the
+    inference is launched from.
+    """
+    candidate = Path(path).expanduser()
+    if candidate.exists():
+        return str(candidate.resolve())
+    if not candidate.is_absolute():
+        repo_candidate = _REPO_ROOT / candidate
+        if repo_candidate.exists():
+            return str(repo_candidate.resolve())
+    raise FileNotFoundError(
+        f"{what} not found: '{path}'. Relative paths are looked up in the working "
+        f"directory and in the JESTER repository root ({_REPO_ROOT})."
+    )
+
+
+def resolve_nicer_model_dir(model_dir: str) -> str:
+    """Return the absolute path of a NICER flow directory.
+
+    Parameters
+    ----------
+    model_dir : str
+        Absolute path, path relative to the working directory, or path relative
+        to the JESTER repository root.
+
+    Returns
+    -------
+    str
+        Absolute path of the existing directory.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the directory exists in none of these locations.
+    """
+    return _resolve_repo_path(model_dir, "NICER flow directory")
 
 
 class NICERLikelihood(LikelihoodBase):
@@ -46,12 +93,14 @@ class NICERLikelihood(LikelihoodBase):
     psr_name : str
         Pulsar name (e.g., "J0030", "J0740", "J0437", "J0614")
     amsterdam_model_dir : str | None
-        Path to directory containing Amsterdam flow model
-        (flow_weights.eqx, metadata.json, flow_kwargs.json).
-        If None, Amsterdam group is omitted.
+        Directory of the Amsterdam flow (flow_weights.eqx, metadata.json,
+        flow_kwargs.json). Relative paths are looked up in the working
+        directory and then in the repository root, so the paths listed in the
+        documentation (e.g. ``jesterTOV/inference/flows/models/nicer/j0437/stammler``)
+        work from anywhere. If None, the Amsterdam group is omitted.
     maryland_model_dir : str | None
-        Path to directory containing Maryland flow model.
-        If None, Maryland group is omitted.
+        Directory of the Maryland flow, resolved in the same way as
+        ``amsterdam_model_dir``. If None, the Maryland group is omitted.
     penalty_value : float, optional
         Penalty value for samples where mass exceeds Mtov (default: -99999.0)
     N_masses_evaluation : int, optional
@@ -166,6 +215,7 @@ class NICERLikelihood(LikelihoodBase):
     ) -> tuple[Flow, Float[Array, "n_samples"]]:
         from jesterTOV.inference.flows.flow import Flow
 
+        model_dir = resolve_nicer_model_dir(model_dir)
         logger.info(f"Loading {group_name} flow for {self.psr_name} from {model_dir}")
         flow = Flow.from_directory(model_dir)
         mass_samples: Float[Array, "n_samples"] = flow.sample(
@@ -176,40 +226,6 @@ class NICERLikelihood(LikelihoodBase):
             f"[{jnp.min(mass_samples):.3f}, {jnp.max(mass_samples):.3f}] Msun"
         )
         return flow, mass_samples
-
-    def _get_preset_model_path(self, psr_name: str, group: str) -> str:
-        """
-        Get preset model path for a pulsar and analysis group.
-
-        Parameters
-        ----------
-        psr_name : str
-            Pulsar name (e.g., "J0030", "J0740")
-        group : str
-            Analysis group ("amsterdam" or "maryland")
-
-        Returns
-        -------
-        str
-            Path to preset model directory
-
-        Raises
-        ------
-        ValueError
-            If no preset exists for this pulsar/group combination
-        """
-        # TODO: Define preset paths once NICER flow models are trained
-        # For now, this is a placeholder that will be updated in Phase 3
-
-        # Example preset structure (to be implemented):
-        # base_dir = Path(__file__).parent.parent / "flows" / "models" / "nicer_maf"
-        # model_dir = base_dir / psr_name / f"{psr_name}_{group}_NICER_model"
-
-        raise NotImplementedError(
-            f"Preset model paths for {psr_name} {group} not yet implemented. "
-            "Please provide explicit model_dir paths or train NICER flows first "
-            "(see TODO_FLOW_TRAINING.md Phase 3)."
-        )
 
     def evaluate(self, params: dict[str, Float | Array]) -> Float:
         """
@@ -333,6 +349,12 @@ class NICERKDELikelihood(LikelihoodBase):
         # Load samples from npz files
         logger.info(
             f"Loading Amsterdam samples for {psr_name} from {amsterdam_samples_file}"
+        )
+        amsterdam_samples_file = _resolve_repo_path(
+            amsterdam_samples_file, "NICER samples file"
+        )
+        maryland_samples_file = _resolve_repo_path(
+            maryland_samples_file, "NICER samples file"
         )
         amsterdam_data = np.load(amsterdam_samples_file, allow_pickle=True)
 

@@ -865,6 +865,23 @@ class TestNICERDuplicateNames:
                 ]
             )
 
+    def test_nicer_pulsar_without_flow_dir_fails(self):
+        """A pulsar needs at least one of the Amsterdam and Maryland flow directories."""
+        with pytest.raises(ValidationError, match="needs 'amsterdam_model_dir'"):
+            schema.NICERLikelihoodConfig(pulsars=[{"name": "J0437"}])
+
+    def test_nicer_single_group_ok(self):
+        """A single analysis group is enough."""
+        config = schema.NICERLikelihoodConfig(
+            pulsars=[
+                {
+                    "name": "J0437",
+                    "amsterdam_model_dir": "jesterTOV/inference/flows/models/nicer/j0437/stammler",
+                }
+            ]
+        )
+        assert config.pulsars[0]["name"] == "J0437"
+
     def test_nicer_unique_pulsar_names_ok(self):
         """NICERLikelihoodConfig accepts multiple pulsars with unique names."""
         config = schema.NICERLikelihoodConfig(

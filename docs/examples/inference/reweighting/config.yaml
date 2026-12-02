@@ -10,11 +10,11 @@ likelihoods:
     enabled: true
     pulsars:
       - name: J0030
-        amsterdam_model_dir: "../../../../jesterTOV/inference/flows/models/nicer_maf/J00300451/amsterdam_pdtu"
-        maryland_model_dir: "../../../../jesterTOV/inference/flows/models/nicer_maf/J00300451/maryland_2spot_rm"
+        amsterdam_model_dir: "jesterTOV/inference/flows/models/nicer/j0030/kini"
+        maryland_model_dir: "jesterTOV/inference/flows/models/nicer/j0030/miller"
       - name: J0740+6620
-        amsterdam_model_dir: "../../../../jesterTOV/inference/flows/models/nicer_maf/J07406620/amsterdam_gamma_nicerxmm"
-        maryland_model_dir: "../../../../jesterTOV/inference/flows/models/nicer_maf/J07406620/maryland_unknown_nicerxmm_rm"
+        amsterdam_model_dir: "jesterTOV/inference/flows/models/nicer/j0740/salmi"
+        maryland_model_dir: "jesterTOV/inference/flows/models/nicer/j0740/dittmann"
 
 sampler:
   type: "eos-reweighting"

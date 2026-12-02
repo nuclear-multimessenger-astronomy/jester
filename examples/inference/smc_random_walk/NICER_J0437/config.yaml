@@ -21,7 +21,7 @@ likelihoods:
   enabled: true
   pulsars:
   - name: J0437
-    amsterdam_model_dir: ../../../../jesterTOV/inference/flows/models/nicer_maf/J04374715/amsterdam_cst_pdt
+    amsterdam_model_dir: jesterTOV/inference/flows/models/nicer/j0437/stammler
   N_masses_evaluation: 20
   N_masses_batch_size: 20
 sampler:

@@ -1,0 +1,28 @@
+# Flow for Riley et al. 2019, PSR J0030+0451: ST+PST (NICER)
+# Train with: uv run train_jester_flow jesterTOV/inference/flows/models/nicer/j0030/riley/config.yaml
+posterior_file: samples.npz
+output_dir: .
+parameter_names:
+- mass
+- radius
+num_epochs: 3000
+learning_rate: 0.001
+max_patience: 100
+batch_size: 512
+val_prop: 0.2
+seed: 0
+flow_type: masked_autoregressive_flow
+flow_layers: 1
+nn_depth: 4
+nn_width: 50
+nn_block_dim: 8
+invert: true
+transformer: rational_quadratic_spline
+transformer_knots: 10
+transformer_interval: 5.0
+max_samples: 50000
+standardize: true
+standardization_method: zscore
+plot_corner: true
+plot_losses: true
+cond_dim: null
