@@ -39,8 +39,8 @@ requires-python = ">=3.11, <3.14"
 license = {file = "LICENSE"}
 urls = {repository = "https://github.com/nuclear-multimessenger-astronomy/jester"}
 dependencies = [
-    "jax>=0.4.20,<0.8.0",
-    "jaxlib>=0.4.20,<0.8.0",
+    "jax>=0.9.0,<0.10.0",
+    "jaxlib>=0.9.0,<0.10.0",
     "jaxtyping",
     "diffrax",
     "optax<0.2.7",
@@ -53,7 +53,7 @@ dependencies = [
     "pandas>=2.0.0",
     "equinox>=0.11.0",
     "flowmc==0.4.5",
-    "blackjax @ git+https://github.com/ThibeauWouters/blackjax.git@jester",
+    "blackjax>=1.7.1",
     "h5py>=3.0",
     "anesthetic>=2.0.0",
     "beartype>=0.10.0",

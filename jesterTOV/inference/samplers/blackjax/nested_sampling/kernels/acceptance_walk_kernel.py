@@ -407,8 +407,8 @@ def bilby_adaptive_de_sampler_unit_cube(
         max_mcmc=max_mcmc,
     )
 
-    # Wrapper to match blackjax API: inner_kernel(rng_keys, states, loglikelihood_0, **kwargs)
-    # blackjax does partial(inner_kernel, **inner_kernel_params) then calls with 3 positional args
+    # blackjax does partial(inner_kernel, **inner_kernel_params) and then calls
+    # inner_kernel(rng_key, ns_state, loglikelihood_0) with 3 positional args
     # Since vmap applies to ALL args (including kwargs!), we need to capture params in closure
     # after partial, so it's not subject to vmap
     def make_vmapped_kernel(params):
@@ -432,9 +432,25 @@ def bilby_adaptive_de_sampler_unit_cube(
     # Then call: partial_kernel(rng_keys, states, loglikelihood_0)
     # But we need to avoid vmapping params, so we use a different approach:
     # Return a function that extracts params from kwargs and creates the vmapped kernel on-the-fly
-    def inner_kernel_wrapper(rng_keys, states, loglikelihood_0, *, params):
+    def inner_kernel_wrapper(rng_key, ns_state, loglikelihood_0, *, params):
+        # blackjax passes a single key and the full NS state, so the inner kernel
+        # chooses its own start points: num_delete live points drawn uniformly
+        # (with replacement) among those above the current likelihood threshold.
+        choice_key, sample_key = jax.random.split(rng_key)
+        particles = ns_state.particles
+        above: Array = (particles.loglikelihood > loglikelihood_0).astype(jnp.float64)
+        weights: Array = jnp.where(above.sum() > 0.0, above, jnp.ones_like(above))
+        start_idx = jax.random.choice(
+            choice_key,
+            weights.shape[0],
+            shape=(num_delete,),
+            p=weights / weights.sum(),
+            replace=True,
+        )
+        start_states = jax.tree_util.tree_map(lambda x: x[start_idx], particles)
+        rng_keys = jax.random.split(sample_key, num_delete)
         vmapped_kernel = make_vmapped_kernel(params)
-        return vmapped_kernel(rng_keys, states, loglikelihood_0)
+        return vmapped_kernel(rng_keys, start_states, loglikelihood_0)
 
     base_kernel_step = build_adaptive_kernel(
         delete_fn,

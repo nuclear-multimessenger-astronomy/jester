@@ -3,7 +3,7 @@
 Nested Sampling (NS-AW)
 =======================
 
-Nested sampling targets the Bayesian evidence :math:`Z = \int \mathcal{L}(\theta)\,\pi(\theta)\,\mathrm{d}\theta` directly and yields the posterior as a by-product. JESTER uses the BlackJAX implementation from the `handley-lab fork <https://github.com/handley-lab/blackjax>`_ with an adaptive Differential Evolution acceptance-walk kernel.
+Nested sampling targets the Bayesian evidence :math:`Z = \int \mathcal{L}(\theta)\,\pi(\theta)\,\mathrm{d}\theta` directly and yields the posterior as a by-product. JESTER uses the nested sampling implementation of `BlackJAX <https://github.com/blackjax-devs/blackjax>`_ with an adaptive Differential Evolution acceptance-walk kernel.
 
 **How it works.** A set of ``n_live`` live points is maintained, all satisfying :math:`\mathcal{L} > \mathcal{L}^*` for a current likelihood threshold :math:`\mathcal{L}^*`. Each iteration removes the ``n_delete_frac * n_live`` lowest-likelihood points (dead points), adds the same number of new points drawn by running the acceptance-walk kernel from a randomly selected live point, and advances the evidence integral. The loop terminates when the remaining evidence in the live points satisfies
 

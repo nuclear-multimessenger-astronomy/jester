@@ -35,7 +35,7 @@ Try `jester` right away in your browser and infer the neutron star equation of s
 
 ## Installation
 
-`jester` depends on a [specific fork of blackjax](https://github.com/handley-lab/blackjax) for nested sampling support, which prevents publishing to PyPI. Install the latest version by cloning the repository:
+`jester` is not on PyPI yet. Install the latest version by cloning the repository:
 
 ```bash
 git clone https://github.com/nuclear-multimessenger-astronomy/jester

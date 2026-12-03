@@ -74,8 +74,7 @@ Curious for more?
 Installation
 =============
 
-``jester`` depends on a `specific fork of blackjax <https://github.com/handley-lab/blackjax>`_ for nested sampling support,
-which prevents publishing to PyPI. Instead, install the latest version by cloning the repository::
+``jester`` is not on PyPI yet. Install the latest version by cloning the repository::
 
     git clone https://github.com/nuclear-multimessenger-astronomy/jester
 
