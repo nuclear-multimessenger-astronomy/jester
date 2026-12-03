@@ -2,22 +2,35 @@
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
-[tool.hatch.metadata]
-allow-direct-references = true
-
 [tool.hatch.build]
+# hatchling only reads the root .gitignore, not the nested ones, so every pattern
+# from a nested .gitignore is repeated here. Keep the patterns scoped to those
+# directories: a global "*.npz" would also drop the crust tables and the other
+# data files that jester needs at runtime.
 exclude = [
-    "examples/*/outdir/",
-    "examples/**/outdir/",
-    "jesterTOV/inference/data/NICER/zenodo_data/",
+    "dist/",
+    # jesterTOV/inference/.gitignore and jesterTOV/inference/flows/.gitignore
     "jesterTOV/inference/logs/",
     "jesterTOV/inference/flows/logs/",
-    "*.h5",
-    "*.hdf5",
-    "*.npz",
-    "*.npy",
-    "*.dat.gz",
-    "dist/",
+    # jesterTOV/inference/data/NICER/.gitignore (Zenodo download cache, many GB)
+    "jesterTOV/inference/data/NICER/zenodo_data/",
+    # jesterTOV/inference/data/gw170817/.gitignore and gw190425/.gitignore (raw downloads)
+    "jesterTOV/inference/data/gw170817/*.hdf5",
+    "jesterTOV/inference/data/gw170817/*.h5",
+    "jesterTOV/inference/data/gw170817/*.dat.gz",
+    "jesterTOV/inference/data/gw190425/*.hdf5",
+    "jesterTOV/inference/data/gw190425/*.h5",
+    # examples/.gitignore and examples/inference/.gitignore (run outputs)
+    "examples/debug/",
+    "examples/inference/**/*.npz",
+    "examples/**/outdir/",
+    "examples/**/outdir_*/",
+    "examples/inference/smc_random_walk/prior/old_pf_calc/",
+    "examples/inference/smc_random_walk/prior/new_pf_calc/",
+    # docs/examples/inference/reweighting/.gitignore
+    "docs/examples/inference/reweighting/data/*.h5",
+    "docs/examples/inference/reweighting/eos_sets/*.npz",
+    "docs/examples/inference/reweighting/outdir/",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -39,18 +52,19 @@ requires-python = ">=3.11, <3.14"
 license = {file = "LICENSE"}
 urls = {repository = "https://github.com/nuclear-multimessenger-astronomy/jester"}
 dependencies = [
-    "jax>=0.9.0,<0.10.0",
-    "jaxlib>=0.9.0,<0.10.0",
+    # blackjax>=1.7.1 needs jax>=0.9. jax 0.9-0.11 give identical SMC/NS results; with jax 0.12
+    # the SMC loop stalls (~15 min on GPU after the last tempering step, a compile hang on CPU).
+    "jax>=0.9.0,<0.12.0",
+    "jaxlib>=0.9.0,<0.12.0",
     "jaxtyping",
     "diffrax",
-    "optax<0.2.7",
+    "optax<0.2.7",  # optax>=0.2.7 breaks flowMC 0.4.5 (flowjax training works with newer optax)
     "interpax",
     "flowjax<18.0.0",
     "typing_extensions>=4.5.0",
     "pydantic>=2.0",
     "pyyaml>=6.0",
     "numpy>=1.24.0",
-    "pandas>=2.0.0",
     "equinox>=0.11.0",
     "flowmc==0.4.5",
     "blackjax>=1.7.1",
@@ -62,8 +76,7 @@ dependencies = [
     "corner>=2.2.0",
     "scipy>=1.10.0",
     "tqdm>=4.65.0",
-    "arviz<1.0.0",
-    "ipython>=8.0"  # Required by fastprogress (BlackJAX transitive dependency)
+    "arviz<1.0.0",  # arviz 1.x renamed az.hdi(hdi_prob=...) to prob=..., used in postprocessing
 ]
 
 classifiers = [
