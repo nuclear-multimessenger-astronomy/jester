@@ -22,6 +22,9 @@ X-ray Timing Likelihoods
 
    nicer.NICERLikelihood
    nicer.NICERKDELikelihood
+   mr_table.MRTableLikelihood
+   mr_table.MRTable
+   mr_table.load_koehn2024_mr_likelihood
 
 Radio Pulsar Likelihoods
 -------------------------
@@ -30,6 +33,7 @@ Radio Pulsar Likelihoods
    :toctree: _autosummary
 
    radio.RadioTimingLikelihood
+   radio.BlackWidowLikelihood
 
 Theory Constraints
 ------------------
@@ -39,9 +43,22 @@ Theory Constraints
 
    chieft.ChiEFTLikelihood
    rex.REXLikelihood
+   rex.TabulatedPosterior2D
+   pqcd.PQCDLikelihood
+   pqcd.PQCDStarLikelihood
+   hic.HICLikelihood
    constraints.ConstraintEOSLikelihood
    constraints.ConstraintGammaLikelihood
    constraints.ConstraintTOVLikelihood
+
+Binary Neutron Star Ejecta and Remnant Likelihoods
+--------------------------------------------------
+
+.. autosummary::
+   :toctree: _autosummary
+
+   grb.GRBEjectaLikelihood
+   postmerger.PostmergerLikelihood
 
 Mock Likelihoods
 ----------------

@@ -42,6 +42,12 @@ The pressure bounds, as well as a visualization of the score function, is shown 
    from :cite:`Koehn:2024set`.  Inside the band :math:`f = 1`; outside it decays exponentially
    with slope :math:`\beta = 6`.
 
+.. note::
+
+   The likelihood files behind the published results of :cite:`Koehn:2024set` use :math:`\log f = 1` inside the band, rather than :math:`f = 1` as in Eq. :eq:`score_function`.
+   Since the integral is normalized by the width of the density range, this adds the fraction of that range in which the EOS lies inside the band to the log-likelihood.
+   To reproduce those results, set ``log_f_in_band: 1.0`` in the configuration (the default is ``0.0``).
+
 Further resources
 -------------------
 

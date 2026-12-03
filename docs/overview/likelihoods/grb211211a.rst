@@ -1,0 +1,91 @@
+.. _likelihood-grb211211a:
+
+Gamma-ray burst GRB211211A
+==========================
+
+GRB211211A is one of the closest gamma-ray bursts (GRBs) observed so far.
+Its duration of about :math:`50` s would usually point to the collapse of a massive star, but its optical and near-infrared emission is best explained by a kilonova from a compact binary merger.
+In particular, Kunert et al. :cite:`Kunert:2023vqd` compared several scenarios through a multi-wavelength Bayesian analysis, and found that a binary neutron star (BNS) merger with a GRB afterglow and a kilonova gives the best fit.
+Assuming that GRB211211A indeed originated from a BNS merger, Koehn et al. :cite:`Koehn:2024set` explored whether the ejecta mass inferred from its light curve constrains the EOS.
+They found no constraint on the EOS, since the fraction of the disk that is ejected is unknown.
+``jester`` implements this likelihood to reproduce their analysis, and as a template for similar events.
+
+Ejecta masses and the EOS
+-------------------------
+
+The mass ejected in a BNS merger depends on the binary and on the EOS, which can be captured by fits to numerical-relativity simulations.
+The dynamical ejecta, which are expelled during the merger itself, follow the fit of Ref. :cite:`Kruger:2020gig`,
+
+.. math::
+    :label: dynamical_ejecta
+
+    \frac{M_{\rm{ej,dyn}}}{10^{-3}\,M_\odot} = M_1 \left[ \frac{a}{C_1} + b \left(\frac{M_2}{M_1}\right)^{n} + c\,C_1 \right] + (1 \leftrightarrow 2) \, ,
+
+where :math:`C_i = G M_i / (R_i c^2)` is the compactness of star :math:`i` predicted by the EOS, and :math:`a = -9.3335`, :math:`b = 114.17`, :math:`c = -337.56`, and :math:`n = 1.5465`.
+The ejecta from the disk wind are a fraction :math:`\zeta` of the mass of the disk that forms around the remnant, :math:`M_{\rm{ej,wind}} = \zeta M_{\rm{disk}}`.
+The disk mass follows a fit of the functional form of Ref. :cite:`Dietrich:2020efo`,
+
+.. math::
+    :label: disk_mass
+
+    \log_{10}\left(\frac{M_{\rm{disk}}}{M_\odot}\right) = \max\left\{ -3, \; a_d \left[ 1 + b_d \tanh\left( \frac{c_d - (M_1 + M_2)/M_{\rm{thr}}}{d_d} \right) \right] \right\} \, ,
+
+with :math:`a_d = -1.725 - 2.337\xi`, :math:`b_d = -0.564 - 0.437\xi`, :math:`c_d = 0.958`, :math:`d_d = 0.057`, and :math:`\xi = \tfrac12 \tanh\left(5.879\,(q - 0.886)\right)`, where :math:`q = M_2/M_1 \leq 1` is the mass ratio.
+The threshold mass for prompt collapse to a black hole is given by :cite:`Bauswein:2013jpa`
+
+.. math::
+    :label: threshold_mass
+
+    M_{\rm{thr}} = \left( -3.606 \frac{G M_{\rm{TOV}}}{R_{1.6} c^2} + 2.38 \right) M_{\rm{TOV}} \, ,
+
+where :math:`R_{1.6}` is the radius of a :math:`1.6\,M_\odot` star.
+The coefficients above are those of the ``NMMA`` code that produced the results of Ref. :cite:`Koehn:2024set`, which differ slightly from the rounded values quoted in its text.
+Note that the disk-mass coefficients differ from the best-fit values of Ref. :cite:`Dietrich:2020efo`, which moreover uses a different threshold mass.
+
+Likelihood
+----------
+
+Since the binary is unknown, the likelihood of an EOS is marginalized over the binary parameters and the uncertainties of the fits,
+
+.. math::
+    :label: grb_likelihood
+
+    \mathcal{L}({\rm{EOS}} | d_{\rm{EM}}) = \int {\rm{d}}\mathcal{M} \, {\rm{d}}q \, {\rm{d}}\zeta \, {\rm{d}}\alpha \;
+    \pi(\mathcal{M}, q, \zeta, \alpha) \, P\big(M_{\rm{ej}}(\mathcal{M}, q, \zeta, \alpha, {\rm{EOS}}) \,|\, d_{\rm{EM}}\big) \, ,
+
+where :math:`P(M_{\rm{ej}} | d_{\rm{EM}})` is the posterior on the total ejecta mass :math:`M_{\rm{ej}} = M_{\rm{ej,dyn}} + \alpha + \zeta M_{\rm{disk}}` from the light curve, taken from the scenario with the highest evidence in Ref. :cite:`Kunert:2023vqd`.
+Although Ref. :cite:`Koehn:2024set` writes the likelihood in terms of the dynamical and wind ejecta separately, the kilonova model of this scenario only has a total ejecta mass, so only the sum enters.
+Here, :math:`\alpha` describes the error of the fit for the dynamical ejecta.
+The prior :math:`\pi` is uniform in the chirp mass :math:`\mathcal{M}`, uniform in :math:`q \in [0.125, 1]`, and restricted to component masses between :math:`0.7` and :math:`3.7\,M_\odot`, while :math:`\zeta` is uniform in :math:`[0, 1]` and :math:`\alpha` is Gaussian with zero mean.
+
+Implementation in ``jester``
+----------------------------
+
+The likelihood is implemented in :class:`~jesterTOV.inference.likelihoods.grb.GRBEjectaLikelihood`, following the ``gwem-resampling`` routine of ``NMMA``.
+Instead of sampling the binary parameters together with the EOS, as in Ref. :cite:`Koehn:2024set`, the integral in Eq. :eq:`grb_likelihood` is evaluated as a Monte Carlo average over a fixed set of draws of :math:`(\mathcal{M}, q, \zeta, \alpha)`, generated once at initialization.
+This keeps the likelihood deterministic, which is important for the convergence of the sampler.
+The number of draws (default :math:`4000`) and the random seed can be set in the configuration.
+Binaries in which a component is heavier than the TOV mass of the EOS contribute zero to the average.
+The posterior on the ejecta mass is a KDE of the samples of Ref. :cite:`Kunert:2023vqd`, tabulated on a grid and stored in ``jesterTOV/inference/data/koehn2024/grb211211a.npz``.
+
+Usage
+-----
+
+.. code-block:: yaml
+
+   likelihoods:
+     - type: "grb_ejecta"
+       enabled: true
+       n_samples: 4000
+       seed: 42
+
+Further resources
+-----------------
+
+* API reference: :class:`jesterTOV.inference.likelihoods.grb.GRBEjectaLikelihood`
+* Config class for usage in Bayesian inference workflows: :class:`jesterTOV.inference.config.schemas.likelihoods.GRBEjectaLikelihoodConfig`
+
+.. rubric:: References
+
+.. bibliography::
+   :filter: docname in docnames

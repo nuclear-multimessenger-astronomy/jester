@@ -471,7 +471,7 @@ Constrains the EOS at densities below ~2 $n_\text{sat}$ using chiral effective f
 
 **Description:**
 
-The posterior on $(E_\mathrm{sym}, L_\mathrm{sym})$ of Koehn et al. (2025) acts directly as the likelihood. It is stored as a tabulated log density in `jesterTOV/inference/data/koehn2024`. The Python class is {class}`~jesterTOV.inference.likelihoods.rex.REXLikelihood`.
+The posterior on $(E_\mathrm{sym}, L_\mathrm{sym})$ of Koehn et al. (2025) acts directly as the likelihood. It is stored as a tabulated log density in `jesterTOV/inference/data/koehn2024`. The Python class is {class}`~jesterTOV.inference.likelihoods.rex.REXLikelihood`. See {doc}`../overview/likelihoods/rex` for details.
 
 ::::
 
@@ -486,7 +486,7 @@ The posterior on $(E_\mathrm{sym}, L_\mathrm{sym})$ of Koehn et al. (2025) acts 
 
 **Description:**
 
-The ASY-EOS constraint on the pressure between 0.5 and 2.5 $n_\mathrm{sat}$, weighted by the sensitivity of the experiment. The Python class is {class}`~jesterTOV.inference.likelihoods.hic.HICLikelihood`.
+The ASY-EOS constraint on the pressure between 0.5 and 2.5 $n_\mathrm{sat}$, weighted by the sensitivity of the experiment. The Python class is {class}`~jesterTOV.inference.likelihoods.hic.HICLikelihood`. See {doc}`../overview/likelihoods/hic` for details.
 
 ::::
 
@@ -502,7 +502,7 @@ The ASY-EOS constraint on the pressure between 0.5 and 2.5 $n_\mathrm{sat}$, wei
 
 **Description:**
 
-Matches the EOS at its TOV density to pQCD at $\mu_H = 2.6$ GeV, marginalised over missing higher orders and the renormalisation scale. The Python classes are {class}`~jesterTOV.inference.likelihoods.pqcd.PQCDLikelihood` and {class}`~jesterTOV.inference.likelihoods.pqcd.PQCDStarLikelihood`.
+Matches the EOS at its TOV density to pQCD at $\mu_H = 2.6$ GeV, marginalised over missing higher orders and the renormalisation scale. The Python classes are {class}`~jesterTOV.inference.likelihoods.pqcd.PQCDLikelihood` and {class}`~jesterTOV.inference.likelihoods.pqcd.PQCDStarLikelihood`. See {doc}`../overview/likelihoods/pqcd` for details.
 
 ::::
 
@@ -519,7 +519,7 @@ Matches the EOS at its TOV density to pQCD at $\mu_H = 2.6$ GeV, marginalised ov
 
 **Description:**
 
-Mass of PSR J0952-0607, integrated up to the maximum mass at its spin of 707 Hz from a fit in terms of $M_\mathrm{TOV}$ and $R_\mathrm{TOV}$. The Python class is {class}`~jesterTOV.inference.likelihoods.radio.BlackWidowLikelihood`.
+Mass of PSR J0952-0607, integrated up to the maximum mass at its spin of 707 Hz from a fit in terms of $M_\mathrm{TOV}$ and $R_\mathrm{TOV}$. The Python class is {class}`~jesterTOV.inference.likelihoods.radio.BlackWidowLikelihood`. See {doc}`../overview/likelihoods/black_widow` for details.
 
 ::::
 
@@ -535,7 +535,7 @@ Mass of PSR J0952-0607, integrated up to the maximum mass at its spin of 707 Hz 
 
 **Description:**
 
-Integrates a tabulated M-R posterior along the M-R curve, with the conventions of the likelihood files of Koehn et al. (2025). These differ from the equations in the paper for the qLMXBs and in the factor $1/M_\mathrm{TOV}$, see {mod}`~jesterTOV.inference.likelihoods.mr_table`.
+Integrates a tabulated M-R posterior along the M-R curve, with the conventions of the likelihood files of Koehn et al. (2025). These differ from the equations in the paper for the qLMXBs and in the factor $1/M_\mathrm{TOV}$, see {mod}`~jesterTOV.inference.likelihoods.mr_table`. See {doc}`../overview/likelihoods/mr_table` for details.
 
 ::::
 
@@ -554,7 +554,7 @@ Integrates a tabulated M-R posterior along the M-R curve, with the conventions o
 
 **Description:**
 
-`grb_ejecta` compares the total ejecta mass from GRB211211A with the fits for a binary neutron star merger, marginalised over the unknown binary. `postmerger` requires the remnant of GW170817 to exceed the collapse threshold, marginalised over binary and ejecta samples of the joint inference. The Python classes are {class}`~jesterTOV.inference.likelihoods.grb.GRBEjectaLikelihood` and {class}`~jesterTOV.inference.likelihoods.postmerger.PostmergerLikelihood`.
+`grb_ejecta` compares the total ejecta mass from GRB211211A with the fits for a binary neutron star merger, marginalised over the unknown binary. `postmerger` requires the remnant of GW170817 to exceed the collapse threshold, marginalised over binary and ejecta samples of the joint inference. The Python classes are {class}`~jesterTOV.inference.likelihoods.grb.GRBEjectaLikelihood` and {class}`~jesterTOV.inference.likelihoods.postmerger.PostmergerLikelihood`. See {doc}`../overview/likelihoods/grb211211a` and {doc}`../overview/likelihoods/postmerger` for details.
 
 ::::
 

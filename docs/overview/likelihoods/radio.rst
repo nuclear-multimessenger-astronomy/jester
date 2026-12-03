@@ -81,6 +81,10 @@ Note: in the original ``jester`` paper, we also used the mass measurement of PSR
 However, in Ref. :cite:`Saffer:2024tlb`, a lower mass estimate was found for this pulsar.
 Therefore, we advise to only use the mass measurements quoted above.
 
+The lower bound :math:`m_{\rm{min}}` can be set with the ``m_min`` field of the configuration.
+Koehn et al. :cite:`Koehn:2024set` integrate the mass from zero, so ``m_min: 0.0`` reproduces their likelihood.
+For the black widow pulsar PSR J0952-0607, whose spin raises the maximum mass above the TOV mass, see :ref:`likelihood-black-widow`.
+
 Further resources
 -------------------
 

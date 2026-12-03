@@ -55,6 +55,7 @@
       ~ChiEFTLikelihoodConfig.low_filename
       ~ChiEFTLikelihoodConfig.high_filename
       ~ChiEFTLikelihoodConfig.nb_n
+      ~ChiEFTLikelihoodConfig.log_f_in_band
       ~ChiEFTLikelihoodConfig.enabled
    
    

@@ -54,6 +54,7 @@
       ~RadioLikelihoodConfig.type
       ~RadioLikelihoodConfig.pulsars
       ~RadioLikelihoodConfig.penalty_value
+      ~RadioLikelihoodConfig.m_min
       ~RadioLikelihoodConfig.enabled
    
    

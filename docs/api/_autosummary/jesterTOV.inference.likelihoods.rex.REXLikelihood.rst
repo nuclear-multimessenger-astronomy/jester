@@ -27,7 +27,6 @@
       ~REXLikelihood.data
       ~REXLikelihood.model
       ~REXLikelihood.experiment_name
-      ~REXLikelihood.counter
       ~REXLikelihood.posterior
    
    
