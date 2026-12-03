@@ -31,7 +31,6 @@ from .schema import (
     LikelihoodConfig,
     # Samplers
     BaseSamplerConfig,
-    FlowMCSamplerConfig,
     BlackJAXNSAWConfig,
     SMCRandomWalkSamplerConfig,
     SMCNUTSSamplerConfig,
@@ -73,7 +72,6 @@ __all__ = [
     "LikelihoodConfig",
     # Samplers
     "BaseSamplerConfig",
-    "FlowMCSamplerConfig",
     "BlackJAXNSAWConfig",
     "SMCRandomWalkSamplerConfig",
     "SMCNUTSSamplerConfig",
