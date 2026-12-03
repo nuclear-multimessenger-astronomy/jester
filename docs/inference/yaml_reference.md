@@ -717,47 +717,6 @@ sampler:
 
 ::::
 
-### FlowMC (normalizing flow MCMC)
-
-Normalizing flow-enhanced MCMC combining local MCMC proposals with global normalizing flow proposals. For a detailed explanation of the algorithm, see {ref}`sampler-flowmc`. The Python class is {class}`~jesterTOV.inference.samplers.flowmc.FlowMCSampler`. The Pydantic config schema is {class}`~jesterTOV.inference.config.schema.FlowMCSamplerConfig`.
-
-::::{dropdown} **FlowMC (Normalizing Flow MCMC) Configuration**
-
-```yaml
-sampler:
-  type: "flowmc"             # Sampler type identifier
-  output_dir: "./outdir/"    # Output directory for results
-  n_eos_samples: 10000       # Number of final posterior samples
-  log_prob_batch_size: 1000  # Batch size for log-probability evaluation
-
-  n_chains: 20               # Number of parallel MCMC chains
-  n_loop_training: 3         # Number of training loops
-  n_local_steps: 100         # Local MCMC steps per training loop
-  n_epochs: 30               # NF training epochs per loop
-  learning_rate: 0.001       # NF optimizer learning rate
-  train_thinning: 1          # Thinning factor for training samples
-
-  n_loop_production: 3       # Number of production loops
-  n_global_steps: 100        # Global NF proposal steps per production loop
-  output_thinning: 5         # Thinning factor for output samples
-```
-
-**Sampling Phases:**
-
-1. **Training Phase** — `n_loop_training` loops of:
-   - `n_local_steps` MCMC steps using local proposals
-   - Train normalizing flow for `n_epochs` on collected samples
-2. **Production Phase** — `n_loop_production` loops of:
-   - `n_local_steps` MCMC steps using local proposals
-   - `n_global_steps` using normalizing flow proposals
-
-**When to Use:**
-- Multi-modal or high-dimensional posteriors
-- Long production runs requiring efficient exploration
-- When training overhead is acceptable
-
-::::
-
 ### Sequential Monte Carlo with NUTS
 
 BlackJAX SMC with adaptive tempering and No-U-Turn Sampler (NUTS) kernel. **EXPERIMENTAL — use with caution.** For a detailed explanation of the SMC framework, see {ref}`sampler-smc`. The Python class is {class}`~jesterTOV.inference.samplers.blackjax.smc.nuts.BlackJAXSMCNUTSSampler`. The Pydantic config schema is {class}`~jesterTOV.inference.config.schema.SMCNUTSSamplerConfig`.
@@ -984,7 +943,6 @@ sampler:
 Several full configurations are available in the `examples` directory in jester:
 * `examples/inference/anisotropy`: Using the metamodel+CSE equation of state and the anisotropy solver, with several of the likelihoods available.
 * `examples/inference/blackjax-ns-aw`: Examples of the nested sampler implemented in `blackjax`
-* `examples/inference/flowmc`: Examples of the flowMC sampler
 * `examples/inference/mm_peakcse`: Examples of the metamodel+CSE analysis
 * `examples/inference/reweighting`: Example of the EOS reweighting sampler applied to a set of tabulated EOS curves
 * `examples/inference/smc_random_walk`: Examples of the SMC sampler with random walk kernel

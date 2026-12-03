@@ -58,7 +58,6 @@ dependencies = [
     "jaxlib>=0.9.0,<0.12.0",
     "jaxtyping",
     "diffrax",
-    "optax<0.2.7",  # optax>=0.2.7 breaks flowMC 0.4.5 (flowjax training works with newer optax)
     "interpax",
     "flowjax<18.0.0",
     "typing_extensions>=4.5.0",
@@ -66,7 +65,6 @@ dependencies = [
     "pyyaml>=6.0",
     "numpy>=1.24.0",
     "equinox>=0.11.0",
-    "flowmc==0.4.5",
     "blackjax>=1.7.1",
     "h5py>=3.0",
     "anesthetic>=2.0.0",

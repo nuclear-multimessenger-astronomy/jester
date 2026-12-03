@@ -23,14 +23,13 @@ Sampler Classes
 ---------------
 
 These refer to the base class (``JesterSampler``) and the output class (``SamplerOutput``) for all samplers implemented in ``jesterTOV.inference.samplers``.
-Moreover, the ``flowMC`` sampler and the ``EOSReweightingSampler`` (likelihood reweighting of a fixed, tabulated EOS set) are documented here as well.
+Moreover, the ``EOSReweightingSampler`` (likelihood reweighting of a fixed, tabulated EOS set) are documented here as well.
 
 .. autosummary::
    :toctree: _autosummary
 
    jester_sampler.JesterSampler
    jester_sampler.SamplerOutput
-   flowmc.FlowMCSampler
    eos_reweighting.EOSReweightingSampler
 
 Sampler Functions
