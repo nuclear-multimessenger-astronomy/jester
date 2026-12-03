@@ -119,7 +119,7 @@ Enabled in `conf.py`:
 ### Mocked Imports
 
 Optional dependencies mocked during docs build (see `autodoc_mock_imports` in conf.py):
-- `flowMC.*` - FlowMC sampler (optional dependency)
+- None at the moment
 
 Add to this list if optional dependencies cause import errors during docs build.
 

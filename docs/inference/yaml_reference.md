@@ -359,8 +359,8 @@ Constrain the mass–radius relation using NICER X-ray timing observations of mi
   enabled: true
   pulsars:                      # List of pulsars with flow model directories
     - name: "J0030"
-      amsterdam_model_dir: "./flows/models/nicer_maf/J0030/amsterdam"
-      maryland_model_dir: "./flows/models/nicer_maf/J0030/maryland"
+      amsterdam_model_dir: "jesterTOV/inference/flows/models/nicer/j0030/kini"
+      maryland_model_dir: "jesterTOV/inference/flows/models/nicer/j0030/miller"
   N_masses_evaluation: 100      # Number of mass samples (optional, default: 100)
   N_masses_batch_size: 20       # Batch size for processing (optional, default: 20)
   seed: 42                      # Random seed for mass pre-sampling (optional, default: 42)
@@ -368,7 +368,7 @@ Constrain the mass–radius relation using NICER X-ray timing observations of mi
 
 **Field Details:**
 
-- **`pulsars`** (`list[dict]`) - List of pulsars with `name`, `amsterdam_model_dir`, and `maryland_model_dir` keys. Model directories must point to trained normalizing flow models.
+- **`pulsars`** (`list[dict]`) - List of pulsars, each with a `name` and at least one of `amsterdam_model_dir` and `maryland_model_dir`, the directories of trained flows. The flows that ship with JESTER are listed, with copyable paths, on the {ref}`NICER page <nicer-analyses>`. Relative paths are looked up in the working directory and then in the JESTER repository root.
 - **`N_masses_evaluation`** (`int`, default: `100`) - Number of mass samples to pre-sample from flow for deterministic evaluation
 - **`N_masses_batch_size`** (`int`, default: `20`) - Batch size for processing mass samples with jax.lax.map
 - **`seed`** (`int`, default: `42`) - Random seed for reproducible mass pre-sampling from flow
@@ -388,8 +388,8 @@ Constrain the mass–radius relation using NICER X-ray timing observations of mi
   enabled: true
   pulsars:                      # List of pulsars with sample files
     - name: "J0030"
-      amsterdam_samples_file: "./data/NICER/J0030/amsterdam.npz"
-      maryland_samples_file: "./data/NICER/J0030/maryland.npz"
+      amsterdam_samples_file: "jesterTOV/inference/flows/models/nicer/j0030/kini/samples.npz"
+      maryland_samples_file: "jesterTOV/inference/flows/models/nicer/j0030/miller/samples.npz"
   N_masses_evaluation: 100      # Number of masses per evaluation (optional, default: 100)
   N_masses_batch_size: 20       # Batch size for sampling (optional, default: 20)
 ```
@@ -793,47 +793,6 @@ sampler:
 
 ::::
 
-### FlowMC (normalizing flow MCMC)
-
-Normalizing flow-enhanced MCMC combining local MCMC proposals with global normalizing flow proposals. For a detailed explanation of the algorithm, see {ref}`sampler-flowmc`. The Python class is {class}`~jesterTOV.inference.samplers.flowmc.FlowMCSampler`. The Pydantic config schema is {class}`~jesterTOV.inference.config.schema.FlowMCSamplerConfig`.
-
-::::{dropdown} **FlowMC (Normalizing Flow MCMC) Configuration**
-
-```yaml
-sampler:
-  type: "flowmc"             # Sampler type identifier
-  output_dir: "./outdir/"    # Output directory for results
-  n_eos_samples: 10000       # Number of final posterior samples
-  log_prob_batch_size: 1000  # Batch size for log-probability evaluation
-
-  n_chains: 20               # Number of parallel MCMC chains
-  n_loop_training: 3         # Number of training loops
-  n_local_steps: 100         # Local MCMC steps per training loop
-  n_epochs: 30               # NF training epochs per loop
-  learning_rate: 0.001       # NF optimizer learning rate
-  train_thinning: 1          # Thinning factor for training samples
-
-  n_loop_production: 3       # Number of production loops
-  n_global_steps: 100        # Global NF proposal steps per production loop
-  output_thinning: 5         # Thinning factor for output samples
-```
-
-**Sampling Phases:**
-
-1. **Training Phase** — `n_loop_training` loops of:
-   - `n_local_steps` MCMC steps using local proposals
-   - Train normalizing flow for `n_epochs` on collected samples
-2. **Production Phase** — `n_loop_production` loops of:
-   - `n_local_steps` MCMC steps using local proposals
-   - `n_global_steps` using normalizing flow proposals
-
-**When to Use:**
-- Multi-modal or high-dimensional posteriors
-- Long production runs requiring efficient exploration
-- When training overhead is acceptable
-
-::::
-
 ### Sequential Monte Carlo with NUTS
 
 BlackJAX SMC with adaptive tempering and No-U-Turn Sampler (NUTS) kernel. **EXPERIMENTAL — use with caution.** For a detailed explanation of the SMC framework, see {ref}`sampler-smc`. The Python class is {class}`~jesterTOV.inference.samplers.blackjax.smc.nuts.BlackJAXSMCNUTSSampler`. The Pydantic config schema is {class}`~jesterTOV.inference.config.schema.SMCNUTSSamplerConfig`.
@@ -1060,7 +1019,6 @@ sampler:
 Several full configurations are available in the `examples` directory in jester:
 * `examples/inference/anisotropy`: Using the metamodel+CSE equation of state and the anisotropy solver, with several of the likelihoods available.
 * `examples/inference/blackjax-ns-aw`: Examples of the nested sampler implemented in `blackjax`
-* `examples/inference/flowmc`: Examples of the flowMC sampler
 * `examples/inference/mm_peakcse`: Examples of the metamodel+CSE analysis
 * `examples/inference/reweighting`: Example of the EOS reweighting sampler applied to a set of tabulated EOS curves
 * `examples/inference/smc_random_walk`: Examples of the SMC sampler with random walk kernel

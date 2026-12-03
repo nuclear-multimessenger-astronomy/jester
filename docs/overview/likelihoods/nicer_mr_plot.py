@@ -1,24 +1,11 @@
 """
 Plot NICER mass-radius posteriors as 68% and 90% credible interval contours.
 
-Samples are drawn from the pre-trained normalizing flows (one per PSR/group),
-not from the raw posterior npz files.  This mirrors how NICERLikelihood uses
-the flows at inference time.
-
-Each pulsar is assigned a single colour.  Where both the Amsterdam (X-PSI) and
-Maryland groups have published an independent analysis, both are shown for
-that pulsar: Amsterdam as a solid contour, Maryland as a dashed contour. The
-preferred/headline analysis is used for each group:
-  - PSR J0030+0451  — Amsterdam PDT-U, NICER+XMM (Kini, Mauviard, Salmi,
-    et al. 2026); Maryland 3-spot, full prior (Miller et al. 2019)
-  - PSR J0437-4715  — Amsterdam CST+PDT (Choudhury et al. 2024);
-    Maryland 3-spot+GPL (Miller, Dittmann, Holt et al. 2026)
-  - PSR J0614-3329  — Amsterdam ST+PDT (Mauviard et al. 2025);
-    Maryland 3-circle (Miller, Dittmann, Holt et al. 2026)
-  - PSR J0740+6620  — Amsterdam gamma, NICER+XMM (Salmi et al. 2024);
-    Maryland, NICER+XMM, H_full atmosphere (Dittmann et al. 2024)
-  - PSR J1614-2230  — Amsterdam ST-U (Mauviard et al. 2026); no Maryland
-    analysis available
+Samples are drawn from the pre-trained normalizing flows, which mirrors how
+NICERLikelihood uses them at inference time. Each pulsar has one colour. For
+each analysis group the most recent headline analysis is shown
+(``latest_nicer_analyses``): Amsterdam as a solid contour, Maryland as a dashed
+contour.
 
 .. developer note::
    Use LaTeX rendering (``text.usetex = True``) in all docs plot scripts for
@@ -27,12 +14,13 @@ preferred/headline analysis is used for each group:
    ``cm-super`` packages, which are available in the CI environment.
 """
 
-from pathlib import Path
-
 import jax
 import matplotlib.pyplot as plt
 import numpy as np
 from scipy.stats import gaussian_kde
+
+from jesterTOV.inference.data.nicer_analyses import latest_nicer_analyses
+from jesterTOV.inference.flows.flow import Flow
 
 # Use LaTeX rendering for publication-quality text
 plt.rcParams.update(
@@ -43,98 +31,31 @@ plt.rcParams.update(
     }
 )
 
-# Locate the trained flow models relative to the installed package
-import jesterTOV
-from jesterTOV.inference.flows.flow import Flow
+PSR_COLORS = {
+    "j0030": "#17becf",
+    "j0437": "#d62728",
+    "j0614": "#1f77b4",
+    "j0740": "#9467bd",
+    "j1614": "#2ca02c",
+}
+GROUP_STYLES = {"amsterdam": ("Amsterdam", "-"), "maryland": ("Maryland", "--")}
 
-FLOWS_DIR = (
-    Path(jesterTOV.__file__).parent / "inference" / "flows" / "models" / "nicer_maf"
-)
-
-# One entry per pulsar, each assigned a single colour. Within a pulsar, the
-# "groups" list holds the preferred Amsterdam (solid) and Maryland (dashed)
-# analyses, where available. Column order in flow samples is
-# [mass (Msun), radius (km)] — matches the parameter_names field in each
-# flow's metadata.json.
-PSR_CONFIGS = [
-    {
-        "label": "PSR J0030+0451",
-        "color": "#17becf",
-        "groups": [
-            {
-                "name": "Amsterdam",
-                "flow_dir": FLOWS_DIR / "J00300451" / "amsterdam_pdtu",
-                "linestyle": "-",
-            },
-            {
-                "name": "Maryland",
-                "flow_dir": FLOWS_DIR / "J00300451" / "maryland_3spot_full",
-                "linestyle": "--",
-            },
-        ],
-    },
-    {
-        "label": "PSR J0437-4715",
-        "color": "#d62728",
-        "groups": [
-            {
-                "name": "Amsterdam",
-                "flow_dir": FLOWS_DIR / "J04374715" / "amsterdam_cst_pdt",
-                "linestyle": "-",
-            },
-            {
-                "name": "Maryland",
-                "flow_dir": FLOWS_DIR / "J04374715" / "maryland",
-                "linestyle": "--",
-            },
-        ],
-    },
-    {
-        "label": "PSR J0614-3329",
-        "color": "#1f77b4",
-        "groups": [
-            {
-                "name": "Amsterdam",
-                "flow_dir": FLOWS_DIR / "J06143329" / "amsterdam_st_pdt",
-                "linestyle": "-",
-            },
-            {
-                "name": "Maryland",
-                "flow_dir": FLOWS_DIR / "J06143329" / "maryland_3circle",
-                "linestyle": "--",
-            },
-        ],
-    },
-    {
-        "label": "PSR J0740+6620",
-        "color": "#9467bd",
-        "groups": [
-            {
-                "name": "Amsterdam",
-                "flow_dir": FLOWS_DIR / "J07406620" / "amsterdam_gamma_nicerxmm",
-                "linestyle": "-",
-            },
-            {
-                "name": "Maryland",
-                "flow_dir": FLOWS_DIR
-                / "J07406620"
-                / "maryland_dittmann2024_nicerxmm_full",
-                "linestyle": "--",
-            },
-        ],
-    },
-    {
-        "label": "PSR J1614-2230",
-        "color": "#2ca02c",
-        "groups": [
-            {
-                "name": "Amsterdam",
-                "flow_dir": FLOWS_DIR / "J16142230" / "amsterdam_stu",
-                "linestyle": "-",
-            },
-        ],
-    },
-]
+# One entry per pulsar, holding the latest Amsterdam and Maryland analyses.
+PSR_CONFIGS: list[dict] = []
+for analysis in latest_nicer_analyses():
+    cfg = next((c for c in PSR_CONFIGS if c["pulsar"] == analysis.pulsar), None)
+    if cfg is None:
+        cfg = {
+            "pulsar": analysis.pulsar,
+            "label": f"PSR {analysis.psr_name}",
+            "color": PSR_COLORS[analysis.pulsar],
+            "groups": [],
+        }
+        PSR_CONFIGS.append(cfg)
+    name, linestyle = GROUP_STYLES[analysis.group]
+    cfg["groups"].append(
+        {"name": name, "flow_dir": analysis.model_dir, "linestyle": linestyle}
+    )
 
 # Number of samples to draw from each flow for the KDE
 N_FLOW_SAMPLES = 50_000

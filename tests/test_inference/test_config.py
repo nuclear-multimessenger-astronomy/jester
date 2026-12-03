@@ -388,44 +388,45 @@ class TestSamplerConfig:
 
     def test_valid_sampler_config(self):
         """Test valid sampler configuration."""
-        config = schema.FlowMCSamplerConfig(
-            n_chains=20,
-            n_loop_training=2,
-            n_loop_production=2,
-            n_local_steps=10,
-            n_global_steps=10,
-            n_epochs=20,
-            learning_rate=0.001,
+        config = schema.SMCRandomWalkSamplerConfig(
+            n_particles=500,
+            n_mcmc_steps=5,
+            target_ess=0.8,
+            random_walk_sigma=0.5,
             output_dir="./outdir/",
         )
-        assert config.n_chains == 20
-        assert config.learning_rate == 0.001
+        assert config.type == "smc-rw"
+        assert config.n_particles == 500
+        assert config.n_mcmc_steps == 5
+        assert config.target_ess == 0.8
+        assert config.random_walk_sigma == 0.5
 
-    def test_negative_chains_fails(self):
-        """Test that negative number of chains fails validation."""
+    def test_negative_particles_fails(self):
+        """Test that a negative number of particles fails validation."""
         with pytest.raises(ValidationError):
-            schema.FlowMCSamplerConfig(
-                n_chains=-1,  # Should fail
-                n_loop_training=2,
-                n_loop_production=2,
-            )
+            schema.SMCRandomWalkSamplerConfig(n_particles=-1)
 
-    def test_zero_chains_fails(self):
-        """Test that zero chains fails validation."""
+    def test_zero_particles_fails(self):
+        """Test that zero particles fails validation."""
         with pytest.raises(ValidationError):
-            schema.FlowMCSamplerConfig(
-                n_chains=0,  # Should fail
-                n_loop_training=2,
-                n_loop_production=2,
-            )
+            schema.SMCRandomWalkSamplerConfig(n_particles=0)
 
-    def test_negative_learning_rate_fails(self):
-        """Test that negative learning rate fails validation."""
+    def test_target_ess_out_of_range_fails(self):
+        """Test that a target ESS outside (0, 1] fails validation."""
         with pytest.raises(ValidationError):
-            schema.FlowMCSamplerConfig(
-                n_chains=4,
-                learning_rate=-0.001,  # Should fail
-            )
+            schema.SMCRandomWalkSamplerConfig(target_ess=1.5)
+
+    def test_negative_random_walk_sigma_fails(self):
+        """Test that a negative random-walk sigma fails validation."""
+        with pytest.raises(ValidationError):
+            schema.SMCRandomWalkSamplerConfig(random_walk_sigma=-0.1)
+
+    def test_flowmc_sampler_type_rejected(self, sample_config_dict):
+        """Test that the removed flowMC sampler type is rejected."""
+        config_dict = sample_config_dict.copy()
+        config_dict["sampler"] = {"type": "flowmc", "n_chains": 4}
+        with pytest.raises(ValidationError):
+            schema.InferenceConfig(**config_dict)
 
 
 class TestInferenceConfig:
@@ -438,7 +439,8 @@ class TestInferenceConfig:
         assert config.eos.type == "metamodel"
         assert config.tov.type == "gr"
         assert len(config.likelihoods) == 1
-        assert config.sampler.n_chains == 4
+        assert config.sampler.type == "smc-rw"
+        assert config.sampler.n_particles == 100  # type: ignore[union-attr]
 
     def test_config_with_multiple_likelihoods(self, sample_config_dict):
         """Test configuration with multiple likelihoods."""
@@ -489,7 +491,7 @@ class TestInferenceConfig:
         with pytest.raises(ValidationError):
             schema.InferenceConfig(
                 # Missing eos, tov, prior, etc.
-                sampler={"type": "flowmc", "n_chains": 4},
+                sampler={"type": "smc-rw", "n_particles": 100},
             )
 
     def test_debug_nans_default_false(self, sample_config_dict):
@@ -606,13 +608,11 @@ class TestExtraFieldValidation:
             )
 
     def test_sampler_config_rejects_extra_fields(self):
-        """Test that FlowMCSamplerConfig rejects unknown fields."""
+        """Test that SMCRandomWalkSamplerConfig rejects unknown fields."""
         with pytest.raises(ValidationError, match="Unrecognized field"):
-            schema.FlowMCSamplerConfig(
-                type="flowmc",
-                n_chains=4,
-                n_loop_training=2,
-                n_loop_production=2,
+            schema.SMCRandomWalkSamplerConfig(
+                type="smc-rw",
+                n_particles=100,
                 invalid_option=True,  # Should be rejected
             )
 
@@ -865,6 +865,23 @@ class TestNICERDuplicateNames:
                 ]
             )
 
+    def test_nicer_pulsar_without_flow_dir_fails(self):
+        """A pulsar needs at least one of the Amsterdam and Maryland flow directories."""
+        with pytest.raises(ValidationError, match="needs 'amsterdam_model_dir'"):
+            schema.NICERLikelihoodConfig(pulsars=[{"name": "J0437"}])
+
+    def test_nicer_single_group_ok(self):
+        """A single analysis group is enough."""
+        config = schema.NICERLikelihoodConfig(
+            pulsars=[
+                {
+                    "name": "J0437",
+                    "amsterdam_model_dir": "jesterTOV/inference/flows/models/nicer/j0437/stammler",
+                }
+            ]
+        )
+        assert config.pulsars[0]["name"] == "J0437"
+
     def test_nicer_unique_pulsar_names_ok(self):
         """NICERLikelihoodConfig accepts multiple pulsars with unique names."""
         config = schema.NICERLikelihoodConfig(
@@ -947,9 +964,8 @@ class TestConfigIntegration:
         assert config1.seed == config2.seed
         assert config1.eos.type == config2.eos.type
         assert config1.tov.type == config2.tov.type
-        # Type narrowing: we know from sample_config_dict that this is FlowMC
-        assert config1.sampler.type == "flowmc"  # type: ignore[attr-defined]
-        assert config2.sampler.type == "flowmc"  # type: ignore[attr-defined]
+        assert config1.sampler.type == "smc-rw"
+        assert config2.sampler.type == "smc-rw"
 
     def test_example_configs_are_valid(self):
         """Test that all example config files are valid.

@@ -12,12 +12,10 @@ data/
 │   ├── .gitignore              # Ignores *.hdf5, *.h5
 │   ├── download_gw190425.py    # Unified: download + process + xpnrtv3
 │   └── *.npz
+├── nicer_analyses.py           # Registry of NICER headline analyses (paths, Zenodo, headline M/R)
 ├── NICER/
-│   ├── .gitignore              # Ignores zenodo_data/
-│   ├── zenodo_downloader.py    # ZenodoDownloader utility class
-│   ├── download_nicer.py       # Unified: download + extract + downsample
-│   ├── zenodo_data/            # Raw Zenodo archives (gitignored, large)
-│   └── *.npz                   # Extracted M-R posteriors (version-controlled)
+│   ├── download_nicer.py       # Download + extract headline samples (+ optional flow training)
+│   └── zenodo_data/<record>/   # Raw Zenodo files (gitignored in data/.gitignore, large)
 └── chiEFT/
     └── 2402.04172/             # Koehn et al. 2025 pressure-density bands
 ```
@@ -88,8 +86,12 @@ metadata = {
 }
 ```
 
-NICER files include: `psr`, `group`, `hotspot_model`, `data_used`, `n_samples`,
-`zenodo_record`, `paper`.
+NICER samples are written to `jesterTOV/inference/flows/models/nicer/<pulsar>/<author>/samples.npz`
+(next to the trained flow), with `mass`, `radius` (float32) and `metadata` stored as a
+JSON string (load with `json.loads(str(data["metadata"]))`, no pickle needed).
+To add a NICER analysis, add a `NICERAnalysis` entry to `nicer_analyses.py` with the
+headline values quoted by the paper; `tests/test_inference/test_nicer_analyses.py`
+checks that the extracted samples reproduce them.
 
 ### 5. Downsampling
 

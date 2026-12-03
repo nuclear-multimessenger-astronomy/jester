@@ -317,18 +317,20 @@ class NICERLikelihoodConfig(BaseLikelihoodConfig):
           enabled: true
           pulsars:
             - name: "J0030"
-              amsterdam_model_dir: "./flows/models/nicer_maf/J00300451/amsterdam_pdtu"
-              maryland_model_dir: "./flows/models/nicer_maf/J00300451/maryland_2spot_rm"
-            - name: "J0740"
-              amsterdam_model_dir: "./flows/models/nicer_maf/J07406620/amsterdam_gamma_nicerxmm"
-              maryland_model_dir: "./flows/models/nicer_maf/J07406620/maryland_unknown_nicerxmm_rm"
+              amsterdam_model_dir: "jesterTOV/inference/flows/models/nicer/j0030/kini"
+              maryland_model_dir: "jesterTOV/inference/flows/models/nicer/j0030/miller"
+            - name: "J0437"
+              amsterdam_model_dir: "jesterTOV/inference/flows/models/nicer/j0437/stammler"
           N_masses_evaluation: 100
 
     Notes
     -----
-    Both ``amsterdam_model_dir`` and ``maryland_model_dir`` are REQUIRED for each pulsar.
-    The schema validator will issue warnings if omitted, but ``NICERLikelihood.__init__``
-    will raise ``ValueError`` at runtime. Preset model paths are not yet implemented.
+    Each pulsar needs at least one of ``amsterdam_model_dir`` and
+    ``maryland_model_dir``. The flows shipped with JESTER live in
+    ``jesterTOV/inference/flows/models/nicer/<pulsar>/<first author>``; relative
+    paths are looked up in the working directory and then in the repository root.
+    The schema warns about a missing group, and ``NICERLikelihood.__init__``
+    raises ``ValueError`` if both are missing.
     """
 
     type: Literal["nicer"] = Field(
@@ -337,10 +339,10 @@ class NICERLikelihoodConfig(BaseLikelihoodConfig):
 
     pulsars: list[dict[str, str]] = Field(
         description=(
-            "List of pulsars to include. Each pulsar must have 'name' key. "
-            "REQUIRED: 'amsterdam_model_dir' and 'maryland_model_dir' keys "
-            "specify paths to trained flow model directories. "
-            "NICERLikelihood.__init__ will raise ValueError if either is missing."
+            "List of pulsars to include. Each pulsar must have a 'name' key and "
+            "at least one of 'amsterdam_model_dir' and 'maryland_model_dir', the "
+            "paths of trained flow directories (see "
+            "jesterTOV/inference/flows/models/nicer/)."
         ),
         min_length=1,
     )
@@ -377,18 +379,13 @@ class NICERLikelihoodConfig(BaseLikelihoodConfig):
                 duplicates.append(name)
             seen.add(name)
 
-            # Warn if model directories not provided (will fail at runtime)
-            if "amsterdam_model_dir" not in pulsar:
-                logger.warning(
-                    f"Pulsar {i} ({name}) missing 'amsterdam_model_dir'. "
-                    "NICERLikelihood.__init__ will raise ValueError at runtime. "
-                    "Preset model paths are not yet implemented."
-                )
-            if "maryland_model_dir" not in pulsar:
-                logger.warning(
-                    f"Pulsar {i} ({name}) missing 'maryland_model_dir'. "
-                    "NICERLikelihood.__init__ will raise ValueError at runtime. "
-                    "Preset model paths are not yet implemented."
+            if (
+                "amsterdam_model_dir" not in pulsar
+                and "maryland_model_dir" not in pulsar
+            ):
+                raise ValueError(
+                    f"Pulsar {i} ({name}) needs 'amsterdam_model_dir' and/or "
+                    "'maryland_model_dir' (see jesterTOV/inference/flows/models/nicer/)."
                 )
         if duplicates:
             raise ValueError(

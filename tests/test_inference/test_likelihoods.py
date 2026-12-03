@@ -804,8 +804,8 @@ class TestLikelihoodFactory:
             pulsars=[
                 {
                     "name": "J0030",
-                    "amsterdam_samples_file": "/path/to/amsterdam.txt",
-                    "maryland_samples_file": "/path/to/maryland.txt",
+                    "amsterdam_model_dir": "/path/to/amsterdam_flow",
+                    "maryland_model_dir": "/path/to/maryland_flow",
                 }
             ],
         )
@@ -1180,6 +1180,14 @@ def _make_mock_flow() -> MagicMock:
 
 class TestNICERLikelihoodGroups:
     """Tests that NICERLikelihood handles one or both analysis groups correctly."""
+
+    @pytest.fixture(autouse=True)
+    def _identity_model_dir(self, monkeypatch):
+        """Model directories are fake here; skip the on-disk path resolution."""
+        monkeypatch.setattr(
+            "jesterTOV.inference.likelihoods.nicer.resolve_nicer_model_dir",
+            lambda model_dir: model_dir,
+        )
 
     def _make_params(self) -> dict:
         masses = jnp.linspace(1.0, 2.5, 50)
