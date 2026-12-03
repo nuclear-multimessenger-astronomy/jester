@@ -17,7 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Module Overview
 
-The `jesterTOV/inference/` module provides Bayesian inference for constraining neutron star equation of state (EOS) parameters using multi-messenger observations. It implements a modular, configuration-driven architecture with normalizing flow-enhanced MCMC sampling.
+The `jesterTOV/inference/` module provides Bayesian inference for constraining neutron star equation of state (EOS) parameters using multi-messenger observations. It implements a modular, configuration-driven architecture with Sequential Monte Carlo and nested sampling backends.
 
 ### Key Concepts
 
@@ -35,10 +35,7 @@ K_sat = UniformPrior(150.0, 300.0, parameter_names=["K_sat"])
 L_sym = UniformPrior(10.0, 200.0, parameter_names=["L_sym"])
 ```
 
-**Samplers**: Four backends available
-- `type: "flowmc"` - Flow-enhanced MCMC (production ready)
-  - Normalizing flow guidance for efficient sampling
-  - Training + production phases
+**Samplers**: Four backends available (flowMC was removed in December 2026)
 - `type: "smc-rw"` - Sequential Monte Carlo with Random Walk kernel (production ready, **DEFAULT**)
   - Gaussian Random Walk with sigma adaptation
   - Target ESS: 0.9, ~10-30 MCMC steps per tempering level
@@ -48,6 +45,7 @@ L_sym = UniformPrior(10.0, 200.0, parameter_names=["L_sym"])
 - `type: "blackjax-ns-aw"` - Nested Sampling with Acceptance Walk (experimental)
   - For model comparison and evidence estimation
   - Needs additional testing/fixes
+- `type: "eos-reweighting"` - Likelihood reweighting of a fixed set of tabulated EOS curves
 
 ### Changing Default Values for Likelihood Parameters
 
@@ -115,8 +113,9 @@ jesterTOV/inference/
 │   ├── __init__.py      # Data loading functions (NICER, GW posteriors, ChiEFT)
 │   └── paths.py         # Path management and Zenodo caching
 ├── samplers/            # Sampler implementations
-│   ├── jester_sampler.py  # Base JesterSampler + SAMPLER_REGISTRY
-│   ├── flowmc.py        # FlowMC backend
+│   ├── __init__.py      # SAMPLER_REGISTRY + create_sampler
+│   ├── jester_sampler.py  # Base JesterSampler + SamplerOutput
+│   ├── eos_reweighting.py # EOS reweighting backend
 │   └── blackjax/        # BlackJAX backends
 │       ├── base.py      # BlackjaxSampler base class
 │       ├── smc/         # Sequential Monte Carlo framework
@@ -165,10 +164,10 @@ create_likelihood() → CombinedLikelihood
   └─ Equal weighting (1/N_likelihoods per likelihood)
     ↓
 create_sampler() → Sampler from SAMPLER_REGISTRY
-  ├─ FlowMCSampler (flowmc)
   ├─ BlackJAXSMCRandomWalkSampler (smc-rw)
   ├─ BlackJAXSMCNUTSSampler (smc-nuts)
-  └─ BlackJAXNSAWSampler (blackjax-ns-aw)
+  ├─ BlackJAXNSAWSampler (blackjax-ns-aw)
+  └─ EOSReweightingSampler (eos-reweighting)
     ↓
 sampler.sample(prng_key) → SamplerOutput
   ├─ samples: dict[str, Array]
@@ -288,18 +287,18 @@ if unused_params:
 
 **Sampler Registry:**
 ```python
-SAMPLER_REGISTRY = {
-    "flowmc": FlowMCSampler,
+SAMPLER_REGISTRY = {  # in samplers/__init__.py
+    "blackjax-ns-aw": BlackJAXNSAWSampler,
     "smc-rw": BlackJAXSMCRandomWalkSampler,
     "smc-nuts": BlackJAXSMCNUTSSampler,
-    "blackjax-ns-aw": BlackJAXNSAWSampler,
+    "eos-reweighting": EOSReweightingSampler,
 }
 ```
 
 **BlackJAX Sampler Hierarchy:**
 ```
 JesterSampler (base)
-    ├─ FlowMCSampler (flowmc.py)
+    ├─ EOSReweightingSampler (eos_reweighting.py)
     └─ BlackjaxSampler (blackjax/base.py) - Shared transform logic
         ├─ BlackjaxSMCSampler (blackjax/smc/base.py) - SMC framework
         │   ├─ BlackJAXSMCRandomWalkSampler (blackjax/smc/random_walk.py)
@@ -317,7 +316,6 @@ class SamplerOutput:
 
 **Metadata Contents** (sampler-specific):
 - **SMC samplers**: ESS (effective sample size), acceptance rates, weights, tempering schedule
-- **FlowMC**: flow training history, MCMC acceptance rates
 - **Nested sampling**: evidence (log Z), evidence error, iteration counts
 
 **Key Design Features:**
@@ -344,7 +342,6 @@ Configuration files use YAML with Pydantic validation. See `examples/inference/*
   - Available types: gw, gw_resampled, nicer, radio, chieft, rex, eos_constraints, tov_constraints, gamma_constraints, zero
   - Each likelihood has `enabled` flag and type-specific parameters
 - `sampler`: Sampler configuration (discriminated union by type)
-  - FlowMC: n_chains, n_loop_training, n_loop_production, learning_rate, etc.
   - SMC-RW: n_particles, n_mcmc_steps, target_ess, etc.
   - SMC-NUTS: n_particles, n_mcmc_steps, target_ess, etc.
   - NS-AW: n_live_points, max_samples, etc.
@@ -585,7 +582,7 @@ Transforms convert between parameter spaces. Two types:
 
 1. **Create sampler class** in `samplers/` inheriting from `JesterSampler`
 2. Implement `sample(prng_key, n_samples, ...) -> SamplerOutput`
-3. Add to `SAMPLER_REGISTRY` in `samplers/jester_sampler.py`
+3. Add to `SAMPLER_REGISTRY` in `samplers/__init__.py`
 4. Add Pydantic config to `config/schema.py`
 5. Update `SamplerConfig` discriminated union
 6. Update `docs/inference/yaml_reference.md` and add tests

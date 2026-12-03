@@ -92,11 +92,7 @@ autodoc_default_options = {
 }
 
 # Mock imports for optional dependencies that may not be available during docs build
-autodoc_mock_imports = [
-    "flowMC.nfmodel",
-    "flowMC.proposal",
-    "flowMC.Sampler",
-]
+autodoc_mock_imports: list[str] = []
 
 add_module_names = False
 autodoc_inherit_docstrings = False
