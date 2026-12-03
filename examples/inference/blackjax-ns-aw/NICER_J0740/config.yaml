@@ -21,8 +21,8 @@ likelihoods:
   enabled: true
   pulsars:
   - name: J0740+6620
-    amsterdam_model_dir: ../../../../jesterTOV/inference/flows/models/nicer_maf/J07406620/amsterdam_gamma_nicerxmm
-    maryland_model_dir: ../../../../jesterTOV/inference/flows/models/nicer_maf/J07406620/maryland_unknown_nicerxmm_rm
+    amsterdam_model_dir: jesterTOV/inference/flows/models/nicer/j0740/salmi
+    maryland_model_dir: jesterTOV/inference/flows/models/nicer/j0740/dittmann
   N_masses_evaluation: 20
   N_masses_batch_size: 10
 sampler:

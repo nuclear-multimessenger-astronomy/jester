@@ -96,6 +96,8 @@ jesterTOV/inference/
 │   ├── config.py        # FlowTrainingConfig Pydantic model
 │   ├── train_flow.py    # Flow training entry point
 │   ├── flow.py          # Flow model definition
+│   ├── models/nicer/<pulsar>/<first author>/  # One NICER headline analysis each:
+│   │                    #   samples.npz (training data) + config.yaml + trained flow
 │   └── __init__.py      # Exports Flow, load_model, extract_gw_posterior_from_bilby
 ├── transforms/          # Unified transform system
 │   ├── transform.py     # JesterTransform - single class for all EOS+TOV combinations
@@ -358,7 +360,12 @@ Configuration files use YAML with Pydantic validation. See `examples/inference/*
    - `from_bilby_result` and `nf_model_dir` are mutually exclusive; `flow_config`/`retrain_flow` only valid with `from_bilby_result`
 2. `GWResampledLikelihoodConfig` - GW with resampling during MCMC
 3. `NICERLikelihoodConfig` - X-ray timing
-   - sources: list of sources (e.g., ["J0030", "J0740"])
+   - per pulsar: `amsterdam_model_dir` and/or `maryland_model_dir`, e.g.
+     `jesterTOV/inference/flows/models/nicer/j0437/stammler`; relative paths fall back to the
+     repo root (`resolve_nicer_model_dir` in `likelihoods/nicer.py`)
+   - registry of analyses (Zenodo file, headline M/R, links): `data/nicer_analyses.py`;
+     regenerate samples with `data/NICER/download_nicer.py`; docs tables are generated
+     from the registry by `docs/overview/likelihoods/generate_nicer_tables.py`
 4. `RadioLikelihoodConfig` - Radio pulsar timing
    - database: "FIDUCEO" or "FIDUCEO2"
 5. `ChiEFTLikelihoodConfig` - Chiral EFT constraints

@@ -335,7 +335,14 @@ class TestEOSReweightingLikelihoodValidation:
         [
             ZeroLikelihoodConfig(),
             GWLikelihoodConfig(events=[GWEventConfig(name="GW170817")]),
-            NICERLikelihoodConfig(pulsars=[{"name": "J0030"}]),
+            NICERLikelihoodConfig(
+                pulsars=[
+                    {
+                        "name": "J0030",
+                        "amsterdam_model_dir": "jesterTOV/inference/flows/models/nicer/j0030/kini",
+                    }
+                ]
+            ),
             RadioLikelihoodConfig(
                 pulsars=[{"name": "J0740+6620", "mass_mean": 2.08, "mass_std": 0.07}]
             ),

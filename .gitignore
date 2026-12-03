@@ -153,3 +153,7 @@ dmypy.json
 
 # Cython debug symbols
 cython_debug/
+
+# Generated at docs build time from jesterTOV/inference/data/nicer_analyses.py
+docs/overview/likelihoods/nicer_tables.inc
+

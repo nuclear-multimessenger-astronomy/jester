@@ -5,6 +5,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path("..").resolve()))
 
+# -- Generated content -------------------------------------------------------
+# Tables of the NICER analyses and their flow directories, built from the
+# registry in jesterTOV/inference/data/nicer_analyses.py.
+sys.path.insert(0, str(Path(__file__).parent / "overview" / "likelihoods"))
+from generate_nicer_tables import write_tables  # noqa: E402
+
+write_tables()
+
 # -- Project information -----------------------------------------------------
 project = "JESTER"
 copyright = "2026, jesterTOV developers"

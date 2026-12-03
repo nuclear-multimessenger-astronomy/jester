@@ -68,6 +68,8 @@ Training of the flows is handled by the internals of `flowjax`, for which `jeste
 train_jester_flow flow_config.yaml
 ```
 
+Relative `posterior_file` and `output_dir` paths are interpreted relative to the directory of the configuration file, so the command can be run from any directory. The NICER flows that ship with `jester` are trained in this way: each directory under `jesterTOV/inference/flows/models/nicer/` contains its `config.yaml` and training samples (see {ref}`nicer-analyses`).
+
 This will automatically perform the following tasks:
 1. Load the posterior samples from the specified `posterior_file`, and (in case selected), standardize the data.
 2. Set up the flow architecture according to the specified `flow_type` and its hyperparameters.

@@ -59,3 +59,17 @@ dl.py.class {
 .eqno {
     float: right;
 }
+
+/* NICER analysis tables: compact flow paths with a copy button */
+table.nicer-table td div.highlight pre {
+  margin: 0;
+  padding: 0.3em 2.2em 0.3em 0.5em;
+  font-size: 0.8em;
+  white-space: pre;
+}
+table.nicer-table td div.highlight {
+  margin: 0;
+}
+table.nicer-table td {
+  vertical-align: middle;
+}

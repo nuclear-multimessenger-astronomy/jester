@@ -1,5 +1,7 @@
 """Tests for normalizing flows module - configuration and data operations."""
 
+from pathlib import Path
+
 import pytest
 import numpy as np
 import yaml
@@ -109,6 +111,31 @@ class TestFlowTrainingConfig:
         assert isinstance(config, FlowTrainingConfig)
         assert config.num_epochs == 100
         assert config.seed == 42
+
+    def test_from_yaml_resolves_relative_paths(
+        self, tmp_path, sample_flow_config_dict, monkeypatch
+    ):
+        """Relative paths are taken relative to the YAML file, not the cwd."""
+        flow_dir = tmp_path / "flows" / "j0437" / "stammler"
+        flow_dir.mkdir(parents=True)
+        sample_flow_config_dict["posterior_file"] = "samples.npz"
+        sample_flow_config_dict["output_dir"] = "."
+        config_file = flow_dir / "config.yaml"
+        with open(config_file, "w") as f:
+            yaml.dump(sample_flow_config_dict, f)
+
+        monkeypatch.chdir(tmp_path)
+        config = FlowTrainingConfig.from_yaml(config_file)
+        assert Path(config.posterior_file) == flow_dir.resolve() / "samples.npz"
+        assert Path(config.output_dir).resolve() == flow_dir.resolve()
+
+    def test_from_yaml_keeps_absolute_paths(self, tmp_path, sample_flow_config_dict):
+        absolute = str(tmp_path / "elsewhere" / "samples.npz")
+        sample_flow_config_dict["posterior_file"] = absolute
+        config_file = tmp_path / "config.yaml"
+        with open(config_file, "w") as f:
+            yaml.dump(sample_flow_config_dict, f)
+        assert FlowTrainingConfig.from_yaml(config_file).posterior_file == absolute
 
     def test_invalid_num_epochs_fails(self, sample_flow_config_dict):
         """Test that negative epochs fail validation."""

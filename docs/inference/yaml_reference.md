@@ -359,8 +359,8 @@ Constrain the mass–radius relation using NICER X-ray timing observations of mi
   enabled: true
   pulsars:                      # List of pulsars with flow model directories
     - name: "J0030"
-      amsterdam_model_dir: "./flows/models/nicer_maf/J0030/amsterdam"
-      maryland_model_dir: "./flows/models/nicer_maf/J0030/maryland"
+      amsterdam_model_dir: "jesterTOV/inference/flows/models/nicer/j0030/kini"
+      maryland_model_dir: "jesterTOV/inference/flows/models/nicer/j0030/miller"
   N_masses_evaluation: 100      # Number of mass samples (optional, default: 100)
   N_masses_batch_size: 20       # Batch size for processing (optional, default: 20)
   seed: 42                      # Random seed for mass pre-sampling (optional, default: 42)
@@ -368,7 +368,7 @@ Constrain the mass–radius relation using NICER X-ray timing observations of mi
 
 **Field Details:**
 
-- **`pulsars`** (`list[dict]`) - List of pulsars with `name`, `amsterdam_model_dir`, and `maryland_model_dir` keys. Model directories must point to trained normalizing flow models.
+- **`pulsars`** (`list[dict]`) - List of pulsars, each with a `name` and at least one of `amsterdam_model_dir` and `maryland_model_dir`, the directories of trained flows. The flows that ship with JESTER are listed, with copyable paths, on the {ref}`NICER page <nicer-analyses>`. Relative paths are looked up in the working directory and then in the JESTER repository root.
 - **`N_masses_evaluation`** (`int`, default: `100`) - Number of mass samples to pre-sample from flow for deterministic evaluation
 - **`N_masses_batch_size`** (`int`, default: `20`) - Batch size for processing mass samples with jax.lax.map
 - **`seed`** (`int`, default: `42`) - Random seed for reproducible mass pre-sampling from flow
@@ -388,8 +388,8 @@ Constrain the mass–radius relation using NICER X-ray timing observations of mi
   enabled: true
   pulsars:                      # List of pulsars with sample files
     - name: "J0030"
-      amsterdam_samples_file: "./data/NICER/J0030/amsterdam.npz"
-      maryland_samples_file: "./data/NICER/J0030/maryland.npz"
+      amsterdam_samples_file: "jesterTOV/inference/flows/models/nicer/j0030/kini/samples.npz"
+      maryland_samples_file: "jesterTOV/inference/flows/models/nicer/j0030/miller/samples.npz"
   N_masses_evaluation: 100      # Number of masses per evaluation (optional, default: 100)
   N_masses_batch_size: 20       # Batch size for sampling (optional, default: 20)
 ```

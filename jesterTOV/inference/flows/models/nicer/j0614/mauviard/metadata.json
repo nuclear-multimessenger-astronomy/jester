@@ -1,0 +1,24 @@
+{
+  "n_samples_total": 100000,
+  "n_samples_used": 50000,
+  "parameter_names": [
+    "mass",
+    "radius"
+  ],
+  "filepath": "/Users/Woute029/Documents/Code/projects/jester_review/jester/jesterTOV/inference/flows/models/nicer/j0614/mauviard/samples.npz",
+  "flow_type": "masked_autoregressive_flow",
+  "num_epochs": 180,
+  "learning_rate": 0.001,
+  "max_patience": 100,
+  "val_prop": 0.2,
+  "standardize": true,
+  "standardization_method": "zscore",
+  "data_mean": [
+    1.4443854093551636,
+    10.363507270812988
+  ],
+  "data_std": [
+    0.06406508386135101,
+    0.9306207299232483
+  ]
+}

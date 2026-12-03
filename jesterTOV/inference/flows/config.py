@@ -151,6 +151,10 @@ class FlowTrainingConfig(BaseModel):
         """
         Load configuration from a YAML file.
 
+        Relative ``posterior_file`` and ``output_dir`` paths are interpreted
+        relative to the directory that contains the YAML file, so training can
+        be launched from any working directory.
+
         Args:
             filepath: Path to YAML configuration file
 
@@ -162,4 +166,9 @@ class FlowTrainingConfig(BaseModel):
         """
         with open(filepath, "r") as f:
             config_dict = yaml.safe_load(f)
+        config_dir = Path(filepath).resolve().parent
+        for key in ("posterior_file", "output_dir"):
+            value = config_dict.get(key)
+            if isinstance(value, str) and not Path(value).is_absolute():
+                config_dict[key] = str(config_dir / value)
         return cls(**config_dict)
