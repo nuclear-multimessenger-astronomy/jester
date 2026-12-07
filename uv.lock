@@ -752,20 +752,21 @@ wheels = [
 
 [[package]]
 name = "flowjax"
-version = "17.2.1"
+version = "19.2.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "equinox" },
     { name = "jax", version = "0.10.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "jax", version = "0.11.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "jaxtyping" },
+    { name = "lineax" },
     { name = "optax" },
     { name = "paramax" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1f/ad/299cb9c7ad4a69e897d1495ad3e14f78c6d97d2a927875b875d4561e22c2/flowjax-17.2.1.tar.gz", hash = "sha256:a7b5031d16570ad33d2a09b2aaaf5e9cb8f966aaf2ecf5e81a2c920b2b8bf3b9", size = 477670, upload-time = "2025-10-19T18:25:21.531Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/76/0d/079971347f63791725ebe3822d20b14a1ff49dfb7899f0bb94d4b438d19a/flowjax-19.2.1.tar.gz", hash = "sha256:d535b8f6533780faee3cc205bc45aa3718cf26abab8a41c812bb5f54c67ddf2a", size = 483864, upload-time = "2026-11-07T09:21:03.679Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4b/7a/f4095d4e3044e5e4ed11c062e7c2dbddf128f16f7485fa262a213f6169ff/flowjax-17.2.1-py3-none-any.whl", hash = "sha256:19e93bb0e9bf9e374bdc433c1fac845259a9172dbbe1b1d79c79cbaffa74da13", size = 61870, upload-time = "2025-10-19T18:25:19.718Z" },
+    { url = "https://files.pythonhosted.org/packages/8e/07/a6054ecd639f94396da4338932a4ecdcb0ad5ec67d104c62ca885af96e95/flowjax-19.2.1-py3-none-any.whl", hash = "sha256:a4fd2939a75ea8f537cc1e9d10121bdcbbd11e41fffec2a973b5cfa6f4308d78", size = 62812, upload-time = "2026-11-07T09:21:01.993Z" },
 ]
 
 [[package]]
@@ -1356,7 +1357,7 @@ requires-dist = [
     { name = "corner", specifier = ">=2.2.0" },
     { name = "diffrax" },
     { name = "equinox", specifier = ">=0.11.0" },
-    { name = "flowjax", specifier = "<18.0.0" },
+    { name = "flowjax", specifier = ">=19.1.1" },
     { name = "h5py", specifier = ">=3.0" },
     { name = "hypothesis", marker = "extra == 'dev'", specifier = ">=6.0" },
     { name = "interpax" },

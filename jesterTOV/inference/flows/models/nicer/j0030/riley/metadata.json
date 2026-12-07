@@ -7,7 +7,7 @@
   ],
   "filepath": "/Users/Woute029/Documents/Code/projects/jester_review/jester/jesterTOV/inference/flows/models/nicer/j0030/riley/samples.npz",
   "flow_type": "masked_autoregressive_flow",
-  "num_epochs": 241,
+  "num_epochs": 208,
   "learning_rate": 0.001,
   "max_patience": 100,
   "val_prop": 0.2,

@@ -7,7 +7,7 @@
   ],
   "filepath": "/Users/Woute029/Documents/Code/projects/jester_review/jester/jesterTOV/inference/flows/models/nicer/j0030/vinciguerra/samples.npz",
   "flow_type": "masked_autoregressive_flow",
-  "num_epochs": 245,
+  "num_epochs": 199,
   "learning_rate": 0.001,
   "max_patience": 100,
   "val_prop": 0.2,

@@ -59,7 +59,7 @@ dependencies = [
     "jaxtyping",
     "diffrax",
     "interpax",
-    "flowjax<18.0.0",
+    "flowjax>=19.1.1",
     "typing_extensions>=4.5.0",
     "pydantic>=2.0",
     "pyyaml>=6.0",

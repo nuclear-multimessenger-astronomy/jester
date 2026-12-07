@@ -7,7 +7,7 @@
     "lambda_1",
     "lambda_2"
   ],
-  "filepath": "../../../../../data/gw170817/gw170817_xp_nrtv3.npz",
+  "filepath": "/Users/Woute029/Documents/Code/projects/jester_review/jester/jesterTOV/inference/flows/models/gw_maf/gw170817/gw170817_xp_nrtv3/../../../../../data/gw170817/gw170817_xp_nrtv3.npz",
   "flow_type": "masked_autoregressive_flow",
   "num_epochs": 3000,
   "learning_rate": 0.0001,

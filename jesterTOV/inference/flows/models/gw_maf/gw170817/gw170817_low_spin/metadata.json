@@ -7,7 +7,7 @@
     "lambda_1",
     "lambda_2"
   ],
-  "filepath": "../../../../../data/gw170817/gw170817_low_spin_posterior.npz",
+  "filepath": "/Users/Woute029/Documents/Code/projects/jester_review/jester/jesterTOV/inference/flows/models/gw_maf/gw170817/gw170817_low_spin/../../../../../data/gw170817/gw170817_low_spin_posterior.npz",
   "flow_type": "masked_autoregressive_flow",
   "num_epochs": 1874,
   "learning_rate": 0.0001,
