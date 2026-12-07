@@ -20,6 +20,11 @@
 
 namespace jtov {
 
+#if !defined(__CUDA_ARCH__)
+using std::isfinite;
+using std::isnan;
+#endif
+
 constexpr int kMaxSteps = 4096;   // diffeqsolve's default max_steps: attempted steps, accepted or not
 
 // A view of the tables of one EOS: log h, log e, log p (for the log-log interpolations), h and d log e / d log p.
