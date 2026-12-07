@@ -209,98 +209,8 @@ class TestBlackJAXSMCRandomWalkSampler:
         )  # default (uses empirical covariance directly)
 
 
-class TestBlackJAXSMCNUTSSampler:
-    """Test BlackJAX SMC sampler with NUTS kernel."""
-
-    def test_smc_nuts_sampler_initialization(self):
-        """Test SMC NUTS sampler initializes correctly."""
-        from jesterTOV.inference.samplers.blackjax.smc.nuts import (
-            BlackJAXSMCNUTSSampler,
-        )
-        from jesterTOV.inference.config.schema import SMCNUTSSamplerConfig
-
-        prior = UniformPrior(0.0, 1.0, parameter_names=["x"])
-        likelihood = MockLikelihood()
-
-        config = SMCNUTSSamplerConfig(
-            n_particles=100,
-            n_mcmc_steps=1,
-            target_ess=0.9,
-            output_dir="./test_output/",
-        )
-
-        sampler = BlackJAXSMCNUTSSampler(
-            likelihood=likelihood,
-            prior=prior,
-            sample_transforms=[],
-            likelihood_transforms=[],
-            config=config,
-        )
-
-        assert sampler.config.type == "smc-nuts"
-        assert sampler.config.n_particles == 100
-        assert sampler.prior == prior
-        assert sampler.likelihood == likelihood
-
-    def test_smc_nuts_config_validation(self):
-        """Test SMC NUTS config validates correctly."""
-        from jesterTOV.inference.config.schema import SMCNUTSSamplerConfig
-
-        # Valid config
-        config = SMCNUTSSamplerConfig(output_dir="./test/")
-        assert config.type == "smc-nuts"
-        assert config.init_step_size == 1e-2  # default
-
-    def test_smc_nuts_mass_matrix_building(self):
-        """Test SMC NUTS sampler builds mass matrix correctly with custom scales."""
-        from jesterTOV.inference.samplers.blackjax.smc.nuts import (
-            BlackJAXSMCNUTSSampler,
-        )
-        from jesterTOV.inference.config.schema import SMCNUTSSamplerConfig
-
-        # Multi-dimensional prior
-        prior = CombinePrior(
-            [
-                UniformPrior(0.0, 1.0, parameter_names=["x"]),
-                UniformPrior(0.0, 1.0, parameter_names=["y"]),
-                UniformPrior(0.0, 1.0, parameter_names=["z"]),
-            ]
-        )
-        likelihood = MockLikelihood()
-
-        # Custom mass matrix scales
-        config = SMCNUTSSamplerConfig(
-            n_particles=100,
-            mass_matrix_base=2.0e-1,
-            mass_matrix_param_scales={"y": 2.0},  # Scale y parameter differently
-            output_dir="./test_output/",
-        )
-
-        sampler = BlackJAXSMCNUTSSampler(
-            likelihood=likelihood,
-            prior=prior,
-            sample_transforms=[],
-            likelihood_transforms=[],
-            config=config,
-        )
-
-        # Build mass matrix
-        mass_matrix = sampler._build_mass_matrix()
-
-        # Should be 3x3 diagonal matrix
-        assert mass_matrix.shape == (3, 3)
-
-        # Diagonal elements should be (base * scale)^2
-        expected_x = (0.2 * 1.0) ** 2
-        expected_y = (0.2 * 2.0) ** 2  # Custom scale
-        expected_z = (0.2 * 1.0) ** 2
-
-        assert jnp.allclose(mass_matrix[0, 0], expected_x)
-        assert jnp.allclose(mass_matrix[1, 1], expected_y)
-        assert jnp.allclose(mass_matrix[2, 2], expected_z)
-
-        # Off-diagonal should be zero
-        assert jnp.allclose(mass_matrix[0, 1], 0.0)
+class TestBlackJAXSMCSamplerBehaviour:
+    """Test generic behaviour of the BlackJAX SMC sampler."""
 
     def test_smc_sampler_methods_before_sampling_raise_errors(self):
         """Test SMC sampler methods raise errors when called before sampling."""
@@ -363,59 +273,6 @@ class TestBlackJAXSMCNUTSSampler:
         )
 
         assert len(sampler.sample_transforms) == 1
-
-    @pytest.mark.slow
-    def test_smc_sampler_minimal_run_nuts(self):
-        """Test SMC sampler can run minimal sampling with NUTS kernel (slow test)."""
-        from jesterTOV.inference.samplers.blackjax.smc.nuts import (
-            BlackJAXSMCNUTSSampler,
-        )
-        from jesterTOV.inference.config.schema import SMCNUTSSamplerConfig
-
-        prior = UniformPrior(0.0, 1.0, parameter_names=["x"])
-        likelihood = MockLikelihood()
-
-        config = SMCNUTSSamplerConfig(
-            n_particles=50,  # Small for quick test
-            n_mcmc_steps=2,
-            target_ess=0.8,
-            init_step_size=1e-2,
-            output_dir="./test_output/",
-        )
-
-        sampler = BlackJAXSMCNUTSSampler(
-            likelihood=likelihood,
-            prior=prior,
-            sample_transforms=[],
-            likelihood_transforms=[],
-            config=config,
-        )
-
-        # Run sampling
-        key = jax.random.PRNGKey(42)
-        sampler.sample(key)
-
-        # Should have samples
-        samples = sampler.get_samples()
-        assert "x" in samples
-        assert "weights" in samples
-        assert "ess" in samples
-
-        # Samples should be in valid range
-        assert jnp.all((samples["x"] >= 0.0) & (samples["x"] <= 1.0))
-
-        # Should have correct number of particles
-        assert sampler.get_n_samples() == 50
-
-        # Log probs should be finite
-        log_probs = sampler.get_log_prob()
-        assert jnp.isfinite(log_probs).all()
-
-        # Metadata should be populated
-        assert "final_ess" in sampler.metadata
-        assert "annealing_steps" in sampler.metadata
-        assert "kernel_type" in sampler.metadata
-        assert sampler.metadata["kernel_type"] == "nuts"
 
     @pytest.mark.slow
     def test_smc_sampler_minimal_run_random_walk(self):
@@ -699,34 +556,6 @@ class TestSamplerFactory:
 
         assert isinstance(sampler, BlackJAXSMCRandomWalkSampler)
         assert sampler.config.type == "smc-rw"
-
-    def test_create_smc_nuts_sampler_from_config(self):
-        """Test factory creates SMC NUTS sampler from config."""
-        from jesterTOV.inference.samplers import create_sampler
-        from jesterTOV.inference.samplers.blackjax.smc.nuts import (
-            BlackJAXSMCNUTSSampler,
-        )
-        from jesterTOV.inference.config.schema import SMCNUTSSamplerConfig
-
-        config = SMCNUTSSamplerConfig(
-            type="smc-nuts",
-            n_particles=100,
-            output_dir="./test/",
-        )
-
-        prior = UniformPrior(0.0, 1.0, parameter_names=["x"])
-        likelihood = MockLikelihood()
-
-        sampler = create_sampler(
-            config,
-            prior,
-            likelihood,
-            likelihood_transforms=[],
-            seed=42,
-        )
-
-        assert isinstance(sampler, BlackJAXSMCNUTSSampler)
-        assert sampler.config.type == "smc-nuts"
 
     def test_create_ns_aw_sampler_from_config(self):
         """Test factory creates NS-AW sampler from config."""

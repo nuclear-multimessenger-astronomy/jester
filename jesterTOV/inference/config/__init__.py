@@ -16,9 +16,7 @@ from .schema import (
     # Likelihoods
     BaseLikelihoodConfig,
     GWLikelihoodConfig,
-    GWResampledLikelihoodConfig,
     NICERLikelihoodConfig,
-    NICERKDELikelihoodConfig,
     RadioLikelihoodConfig,
     ChiEFTLikelihoodConfig,
     EOSConstraintsLikelihoodConfig,
@@ -33,7 +31,6 @@ from .schema import (
     BaseSamplerConfig,
     BlackJAXNSAWConfig,
     SMCRandomWalkSamplerConfig,
-    SMCNUTSSamplerConfig,
     SamplerConfig,
     # Other
     PriorConfig,
@@ -57,9 +54,7 @@ __all__ = [
     # Likelihoods
     "BaseLikelihoodConfig",
     "GWLikelihoodConfig",
-    "GWResampledLikelihoodConfig",
     "NICERLikelihoodConfig",
-    "NICERKDELikelihoodConfig",
     "RadioLikelihoodConfig",
     "ChiEFTLikelihoodConfig",
     "EOSConstraintsLikelihoodConfig",
@@ -74,7 +69,6 @@ __all__ = [
     "BaseSamplerConfig",
     "BlackJAXNSAWConfig",
     "SMCRandomWalkSamplerConfig",
-    "SMCNUTSSamplerConfig",
     "SamplerConfig",
     # Other
     "PriorConfig",

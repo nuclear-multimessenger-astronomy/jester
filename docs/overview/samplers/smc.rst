@@ -5,7 +5,7 @@ Sequential Monte Carlo (SMC)
 
 SMC is the recommended default sampler for EOS inference. It anneals a particle population from the prior (:math:`\lambda = 0`) to the posterior (:math:`\lambda = 1`) through a sequence of tempered distributions :math:`\pi_\lambda(\theta) \propto p(\theta)\, \mathcal{L}(\theta)^\lambda`, with :math:`\lambda = 1/T` the so-called inverse temperature.
 
-**How it works.** At each annealing step, the next temperature :math:`\lambda` is chosen adaptively so that the effective sample size (ESS) after importance reweighting stays at ``target_ess`` x N. Particles are resampled with systematic resampling, then refreshed by running ``n_mcmc_steps`` MCMC transitions with one of two kernels: Gaussian Random Walk (SMC-RW) or NUTS (SMC-NUTS). The loop terminates when :math:`\lambda = 1`.
+**How it works.** At each annealing step, the next temperature :math:`\lambda` is chosen adaptively so that the effective sample size (ESS) after importance reweighting stays at ``target_ess`` x N. Particles are resampled with systematic resampling, then refreshed by running ``n_mcmc_steps`` Gaussian random walk Metropolis-Hastings transitions. The loop terminates when :math:`\lambda = 1`.
 
 Evidence is accumulated as :math:`\log Z = \sum_t \Delta \log Z_t`, where each increment is computed from the importance weights at step *t*.
 
@@ -21,9 +21,9 @@ The proposal covariance is estimated from the current particle cloud and scaled 
 
    \Sigma_\text{prop} = \sigma^2 \cdot \hat{\Sigma}_\text{particles}
 
-The covariance shape adapts every tempering step; only the overall scale is fixed. This makes the kernel well-suited to posteriors whose shape changes significantly during annealing.
+The covariance shape adapts every tempering step; the overall scale is fixed unless adaptive step sizes are switched on (see below). This makes the kernel well-suited to posteriors whose shape changes significantly during annealing.
 
-**This is the default sampler** and runs comfortably on a laptop without a GPU.
+**This is the default sampler.** Runs without GW or NICER likelihoods fit on a laptop; runs with them are best done on a GPU.
 
 .. code-block:: yaml
 
@@ -34,27 +34,30 @@ The covariance shape adapts every tempering step; only the overall scale is fixe
      target_ess: 0.9         # target ESS to compute next temperature
      random_walk_sigma: 0.5  # proposal = sigma^2 * empirical covariance
 
-NUTS kernel (``smc-nuts``) — experimental
--------------------------------------------
+Adaptive step size
+------------------
 
-.. warning::
-   SMC-NUTS has not been thoroughly validated. Cross-check results with SMC-RW.
+With a fixed ``random_walk_sigma``, the acceptance rate can collapse when the posterior narrows quickly during annealing, as happens for high signal-to-noise observations. Setting ``adaptive_step_size: true`` gives each particle :math:`i` its own scale :math:`s_i`, with proposal covariance :math:`s_i^2 \sigma^2 \hat{\Sigma}_\text{particles}`. After every annealing step the scales are updated from the acceptance rates :math:`a_i` of that step,
 
-Uses the No-U-Turn Sampler as the refreshment kernel, which exploits gradient information via JAX automatic differentiation. The inverse mass matrix is adapted each annealing step using an eigen-decomposition of the Hessian evaluated at the highest-log-posterior particle, with SoftAbs regularisation. The step size is adapted with a simple dual-averaging update targeting ``target_acceptance``.
+.. math::
+
+   \tilde{s}_i = s_i \exp(a_i - a_\text{target}), \qquad s_i \leftarrow \tfrac{1}{2}\left(\tilde{s}_i + \langle \tilde{s} \rangle\right),
+
+which drives the acceptance rate towards ``target_acceptance_rate`` (default 0.234, the optimal value for random walk Metropolis in many dimensions). Before annealing starts, ``n_pretune_steps`` pilot steps on the prior calibrate the initial scales, so a poorly chosen ``random_walk_sigma`` corrects itself without any likelihood evaluations.
 
 .. code-block:: yaml
 
    sampler:
-     type: smc-nuts
-     n_particles: 10000
-     n_mcmc_steps: 5
+     type: smc-rw
+     n_particles: 5000
+     n_mcmc_steps: 10
      target_ess: 0.9
-     init_step_size: 0.01       # initial leapfrog step size
-     mass_matrix_base: 0.2      # diagonal mass matrix baseline
-     mass_matrix_param_scales:  # optional per-parameter overrides
-       K_sat: 0.5
-     target_acceptance: 0.7
-     adaptation_rate: 0.3
+     random_walk_sigma: 0.05       # starting value
+     adaptive_step_size: true
+     target_acceptance_rate: 0.234 # default
+     n_pretune_steps: 20           # default; 0 disables pretuning
+
+For the GW170817 and NICER examples, adaptive and fixed step sizes give the same posterior within the seed-to-seed scatter; the acceptance rate then settles near 0.19 instead of about 0.7.
 
 Diagnostics
 -----------
@@ -65,5 +68,4 @@ API reference
 -------------
 
 * :class:`jesterTOV.inference.samplers.blackjax.smc.random_walk.BlackJAXSMCRandomWalkSampler`
-* :class:`jesterTOV.inference.samplers.blackjax.smc.nuts.BlackJAXSMCNUTSSampler`
 * :class:`jesterTOV.inference.samplers.blackjax.smc.base.BlackjaxSMCSampler` (base class)

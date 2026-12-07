@@ -7,7 +7,6 @@ All samplers inherit from JesterSampler base class.
 from .jester_sampler import JesterSampler, SamplerOutput
 from .blackjax.nested_sampling import BlackJAXNSAWSampler
 from .blackjax.smc.random_walk import BlackJAXSMCRandomWalkSampler
-from .blackjax.smc.nuts import BlackJAXSMCNUTSSampler
 from .eos_reweighting import EOSReweightingSampler, resample_eos_posterior
 
 from ..base import LikelihoodBase, Prior, NtoMTransform
@@ -18,7 +17,6 @@ __all__ = [
     "SamplerOutput",
     "BlackJAXNSAWSampler",
     "BlackJAXSMCRandomWalkSampler",
-    "BlackJAXSMCNUTSSampler",
     "EOSReweightingSampler",
     "resample_eos_posterior",
     "create_sampler",
@@ -28,7 +26,6 @@ __all__ = [
 SAMPLER_REGISTRY = {
     "blackjax-ns-aw": BlackJAXNSAWSampler,
     "smc-rw": BlackJAXSMCRandomWalkSampler,
-    "smc-nuts": BlackJAXSMCNUTSSampler,
     "eos-reweighting": EOSReweightingSampler,
 }
 
@@ -62,7 +59,7 @@ def create_sampler(
     Returns
     -------
     JesterSampler
-        Sampler instance (BlackJAXNSAWSampler, BlackJAXSMC*Sampler, or EOSReweightingSampler)
+        Sampler instance (BlackJAXNSAWSampler, BlackJAXSMCRandomWalkSampler, or EOSReweightingSampler)
 
     Raises
     ------

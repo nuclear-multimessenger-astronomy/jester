@@ -159,65 +159,6 @@ class SMCRandomWalkSamplerConfig(BaseSamplerConfig):
         return v
 
 
-class SMCNUTSSamplerConfig(BaseSamplerConfig):
-    """Configuration for Sequential Monte Carlo with NUTS kernel (EXPERIMENTAL).
-
-    WARNING: This sampler is experimental and should be used with caution.
-
-    Attributes
-    ----------
-    type : Literal["smc-nuts"]
-        Sampler type identifier
-    n_particles : int
-        Number of particles (default: 10000)
-    n_mcmc_steps : int
-        Number of MCMC steps per tempering level (default: 1)
-    target_ess : float
-        Target effective sample size for adaptive tempering (default: 0.9)
-    init_step_size : float
-        Initial NUTS step size (default: 1e-2)
-    mass_matrix_base : float
-        Base value for diagonal mass matrix (default: 2e-1)
-    mass_matrix_param_scales : dict[str, float]
-        Per-parameter scaling for mass matrix (default: {})
-    target_acceptance : float
-        Target acceptance rate (default: 0.7)
-    adaptation_rate : float
-        Adaptation rate for step size tuning (default: 0.3)
-    """
-
-    type: Literal["smc-nuts"] = "smc-nuts"
-    n_particles: int = 10000
-    n_mcmc_steps: int = 1
-    target_ess: float = 0.9
-    init_step_size: float = 1e-2
-    mass_matrix_base: float = 2e-1
-    mass_matrix_param_scales: dict[str, float] = Field(default_factory=dict)
-    target_acceptance: float = 0.7
-    adaptation_rate: float = 0.3
-
-    @field_validator("n_particles", "n_mcmc_steps")
-    @classmethod
-    def _validate_positive(cls, v: int) -> int:
-        if v <= 0:
-            raise ValueError(f"Value must be positive, got: {v}")
-        return v
-
-    @field_validator("target_ess", "target_acceptance", "adaptation_rate")
-    @classmethod
-    def _validate_fraction(cls, v: float) -> float:
-        if v <= 0 or v > 1:
-            raise ValueError(f"Value must be in (0, 1], got: {v}")
-        return v
-
-    @field_validator("init_step_size", "mass_matrix_base")
-    @classmethod
-    def _validate_positive_float(cls, v: float) -> float:
-        if v <= 0:
-            raise ValueError(f"Value must be positive, got: {v}")
-        return v
-
-
 class EOSReweightingConfig(BaseSamplerConfig):
     r"""Configuration for EOS reweighting sampler.
 
@@ -294,7 +235,6 @@ SamplerConfig = Annotated[
     Union[
         BlackJAXNSAWConfig,
         SMCRandomWalkSamplerConfig,
-        SMCNUTSSamplerConfig,
         EOSReweightingConfig,
     ],
     Discriminator("type"),

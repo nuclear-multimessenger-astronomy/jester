@@ -78,7 +78,7 @@ class TestInferenceResultSaveLoad:
             "seed": 123,
             "creation_timestamp": datetime.now().isoformat(),
             "config_json": '{"seed": 123}',
-            "kernel_type": "nuts",
+            "kernel_type": "random_walk",
             "n_particles": 100,
             "n_mcmc_steps": 10,
             "target_ess": 0.9,
@@ -112,7 +112,7 @@ class TestInferenceResultSaveLoad:
         loaded = InferenceResult.load(filepath)
 
         assert loaded.sampler_type == "blackjax_smc_rw"
-        assert loaded.metadata["kernel_type"] == "nuts"
+        assert loaded.metadata["kernel_type"] == "random_walk"
         assert loaded.metadata["n_particles"] == 100
         assert loaded.metadata["logZ"] == pytest.approx(-1234.5)
         np.testing.assert_array_equal(loaded.posterior["K_sat"], posterior["K_sat"])
@@ -335,7 +335,7 @@ class TestInferenceResultSummary:
             "sampling_time": 1800.0,
             "n_samples": 500,
             "seed": 123,
-            "kernel_type": "nuts",
+            "kernel_type": "random_walk",
             "n_particles": 100,
             "annealing_steps": 50,
             "final_ess_percent": 85.5,
@@ -352,7 +352,7 @@ class TestInferenceResultSummary:
         summary = result.summary()
 
         assert "BlackJAX SMC" in summary
-        assert "Kernel type: nuts" in summary
+        assert "Kernel type: random_walk" in summary
         assert "Particles: 100" in summary
         assert "Final ESS: 85.5%" in summary
         assert "Mean acceptance: 0.650" in summary

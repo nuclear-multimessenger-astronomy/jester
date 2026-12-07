@@ -45,7 +45,7 @@ These guides ensure all integration points are covered (configuration schema, tr
 
 ### Multi-Sampler Architecture
 
-Sampler backends available for Bayesian inference (flowMC was removed in December 2026; it was unused):
+Sampler backends available for Bayesian inference (flowMC, SMC-NUTS and the legacy `gw_resampled`/`nicer_kde` likelihoods were removed in December 2026):
 
 **Production Ready:**
 1. **BlackJAX SMC-RW** (`type: "smc-rw"`) - Sequential Monte Carlo with Random Walk kernel
@@ -59,19 +59,14 @@ Sampler backends available for Bayesian inference (flowMC was removed in Decembe
      collapse as the posterior narrows quickly during tempering. See
      `jesterTOV/inference/CLAUDE.md` for the implementation details.
 
-2. **BlackJAX SMC-NUTS** (`type: "smc-nuts"`) - Sequential Monte Carlo with NUTS kernel
-   - Production ready, well-tested
-   - NUTS kernel with Hessian-based mass matrix adaptation
-   - More efficient than RW for complex posteriors
-
 **Experimental:**
-3. **BlackJAX NS-AW** (`type: "blackjax-ns-aw"`) - Nested Sampling with Acceptance Walk
+2. **BlackJAX NS-AW** (`type: "blackjax-ns-aw"`) - Nested Sampling with Acceptance Walk
    - For model comparison and evidence estimation
    - Mimics bilby nested sampling setup
    - Needs additional type checking/fixes
 
 **Other:**
-4. **EOS reweighting** (`type: "eos-reweighting"`) - Likelihood reweighting of a fixed set of tabulated EOS curves
+3. **EOS reweighting** (`type: "eos-reweighting"`) - Likelihood reweighting of a fixed set of tabulated EOS curves
 
 **Example Configs Available:**
 ```bash
@@ -89,7 +84,6 @@ examples/inference/spectral/         # Spectral decomposition examples
 SAMPLER_REGISTRY = {
     "blackjax-ns-aw": BlackJAXNSAWSampler,
     "smc-rw": BlackJAXSMCRandomWalkSampler,
-    "smc-nuts": BlackJAXSMCNUTSSampler,
     "eos-reweighting": EOSReweightingSampler,
 }
 ```
@@ -201,10 +195,10 @@ value = array.item()  # type: ignore[union-attr]
   - `config/` - YAML parsing, Pydantic validation
   - `priors/` - Bilby-style prior specification
   - `transforms/` - Unified JesterTransform for EOS → M-R-Λ
-  - `likelihoods/` - Observational constraints (GW, NICER, Radio, ChiEFT, REX, etc.)
+  - `likelihoods/` - Observational constraints (GW, NICER, Radio, ChiEFT, REX, etc.); GW flows can be evaluated in float32 (`use_float32`) and several GW events are stacked into one `StackedGWLikelihood`
   - `flows/` - Normalizing flow utilities for GW likelihoods; includes `bilby_extract.py` for extracting posteriors from bilby HDF5 results
   - `data/` - Data loading and caching
-  - `samplers/` - SMC (RW/NUTS), Nested Sampling, EOS reweighting backends
+  - `samplers/` - SMC (random walk), Nested Sampling, EOS reweighting backends
   - `run_inference.py` - Main orchestration
   - `result.py` - HDF5 result storage
 
@@ -403,7 +397,7 @@ jesterTOV/inference/
 │       ├── smc/                 # Sequential Monte Carlo framework
 │       │   ├── base.py          # BlackjaxSMCSampler
 │       │   ├── random_walk.py   # SMC-RW (production ready)
-│       │   └── nuts.py          # SMC-NUTS (production ready)
+│       │   └── persistent_inner_kernel_tuning.py  # update fn sees previous params
 │       └── nested_sampling/     # Nested sampling
 │           └── ns_aw.py         # NS with Acceptance Walk (experimental)
 ├── base/                        # Base classes (from Jim v0.2.0)

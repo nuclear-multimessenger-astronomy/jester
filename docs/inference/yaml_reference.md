@@ -251,9 +251,9 @@ The `likelihoods` section specifies observational constraints to include in the 
 
 Constrain the EOS using gravitational wave observations of binary neutron star mergers. For the physics and methodology, see {ref}`likelihood-gw`.
 
-#### Standard GW likelihood (presampled)
+#### GW likelihood
 
-::::{dropdown} **Standard GW Likelihood (presampled)**
+::::{dropdown} **GW Likelihood**
 
 ```yaml
 - type: "gw"
@@ -264,6 +264,7 @@ Constrain the EOS using gravitational wave observations of binary neutron star m
   penalty_value: 0.0            # Log-likelihood penalty for M > M_TOV (default: 0.0)
   N_masses_evaluation: 2000     # Number of mass samples to pre-sample (optional, default: 2000)
   N_masses_batch_size: 1000     # Batch size for processing (optional, default: 1000)
+  event_batch_size: 1           # Events evaluated at once when several are stacked (optional, default: 1)
   seed: 42                      # Random seed for mass sampling (optional, default: 42)
   use_float32: false            # Evaluate flows in float32 instead of float64 (optional, default: false)
 ```
@@ -277,12 +278,13 @@ Constrain the EOS using gravitational wave observations of binary neutron star m
 - **`penalty_value`** (`float`, default: `0.0`) - Log-likelihood penalty for masses exceeding TOV maximum mass (default: 0.0, i.e. no penalty)
 - **`N_masses_evaluation`** (`int`, default: `2000`) - Number of mass samples to pre-sample from the GW posterior
 - **`N_masses_batch_size`** (`int`, default: `1000`) - Batch size for jax.lax.map processing of mass grid
+- **`event_batch_size`** (`int`, default: `1`) - Number of events evaluated at once when several events are stacked into one {class}`~jesterTOV.inference.likelihoods.gw.StackedGWLikelihood`. The default of 1 (a scan over events) keeps memory flat as the number of events grows. Unused for a single event.
 - **`seed`** (`int`, default: `42`) - Random seed for mass pre-sampling from GW posterior
-- **`use_float32`** (`bool`, default: `false`) - Evaluate the flows in float32 instead of the default float64. For now, this is only verified for flows using `flow_type="masked_autoregressive_flow"` with `transformer_type="rational_quadratic_spline"` - other architectures need verification and are not supported yet. Training is unaffected either way; this only changes how an already-trained flow is loaded and evaluated.
+- **`use_float32`** (`bool`, default: `false`) - Evaluate the flows in float32 instead of float64, which is faster on a GPU when the flow dominates the cost (see {ref}`likelihood-gw`). Only supported for flows with `flow_type="masked_autoregressive_flow"` and `transformer_type="rational_quadratic_spline"` (the default for all flows shipped with JESTER); other architectures raise an error. Training is unaffected.
 
 **Description:**
 
-**Default GW likelihood** (presampled version): pre-samples masses from the GW posterior for efficient evaluation. Recommended for production use. See {class}`~jesterTOV.inference.likelihoods.gw.GWLikelihood` for the full API. With several events whose flows share an architecture, all events are evaluated as one batched computation via {class}`~jesterTOV.inference.likelihoods.gw.StackedGWLikelihood` (same result, cheaper to compile). For information on training flows from bilby results or NPZ files, see {doc}`training_flows`.
+Pre-samples masses from the GW posterior once, for efficient and deterministic evaluation. See {class}`~jesterTOV.inference.likelihoods.gw.GWLikelihood` for the full API. With several events whose flows share an architecture, all events are evaluated as one batched computation via {class}`~jesterTOV.inference.likelihoods.gw.StackedGWLikelihood` (same result, cheaper to compile). For information on training flows from bilby results or NPZ files, see {doc}`training_flows`.
 
 **GWEventConfig fields** (each entry in `events`):
 
@@ -320,41 +322,13 @@ events:
 
 ::::
 
-#### Resampled GW likelihood (legacy)
-
-::::{dropdown} **Resampled GW likelihood (legacy)**
-
-```yaml
-- type: "gw_resampled"
-  enabled: true
-  events:                       # List of GW events
-    - name: "GW170817"
-      nf_model_dir: "./NFs/GW170817"
-  penalty_value: 0.0            # Log-likelihood penalty for M > M_TOV (default: 0.0)
-  N_masses_evaluation: 20       # Number of masses per evaluation (optional, default: 20)
-  N_masses_batch_size: 10       # Batch size for sampling (optional, default: 10)
-```
-
-**Field Details:**
-
-- **`events`** (`list[dict]`) - List of GW events with `name` and optional `nf_model_dir` keys
-- **`penalty_value`** (`float`, default: `0.0`) - Log-likelihood penalty for masses exceeding TOV maximum mass (default: 0.0, i.e. no penalty)
-- **`N_masses_evaluation`** (`int`, default: `20`) - Number of mass samples to draw on-the-fly per likelihood evaluation
-- **`N_masses_batch_size`** (`int`, default: `10`) - Batch size for mass sampling and processing
-
-**Description:**
-
-**Legacy GW likelihood**: resamples masses from the GW posterior on-the-fly during each likelihood evaluation. Slower than the presampled version. See {class}`~jesterTOV.inference.likelihoods.gw.GWLikelihoodResampled` for the full API.
-
-::::
-
 ### NICER observations
 
 Constrain the mass–radius relation using NICER X-ray timing observations of millisecond pulsars. For the physics and methodology, see {ref}`likelihood-nicer`.
 
-#### NICER flow likelihood (default)
+#### NICER likelihood
 
-::::{dropdown} **NICER Flow Likelihood (default)**
+::::{dropdown} **NICER Likelihood**
 
 ```yaml
 - type: "nicer"
@@ -377,34 +351,7 @@ Constrain the mass–radius relation using NICER X-ray timing observations of mi
 
 **Description:**
 
-**Default NICER likelihood** using pre-trained normalizing flows on M-R posteriors. Pre-samples masses once at initialization for efficient, deterministic evaluation. Recommended for production use. See {class}`~jesterTOV.inference.likelihoods.nicer.NICERLikelihood` for the full API. For information on training custom flows from NICER posterior samples, see {doc}`training_flows`.
-
-::::
-
-#### NICER KDE likelihood (legacy)
-
-::::{dropdown} **NICER KDE Likelihood (legacy)**
-
-```yaml
-- type: "nicer_kde"
-  enabled: true
-  pulsars:                      # List of pulsars with sample files
-    - name: "J0030"
-      amsterdam_samples_file: "jesterTOV/inference/flows/models/nicer/j0030/kini/samples.npz"
-      maryland_samples_file: "jesterTOV/inference/flows/models/nicer/j0030/miller/samples.npz"
-  N_masses_evaluation: 100      # Number of masses per evaluation (optional, default: 100)
-  N_masses_batch_size: 20       # Batch size for sampling (optional, default: 20)
-```
-
-**Field Details:**
-
-- **`pulsars`** (`list[dict]`) - List of pulsars with `name`, `amsterdam_samples_file`, and `maryland_samples_file` keys pointing to M-R posterior samples (npz format).
-- **`N_masses_evaluation`** (`int`, default: `100`) - Number of mass samples to draw on-the-fly from posterior samples per evaluation
-- **`N_masses_batch_size`** (`int`, default: `20`) - Batch size for mass sampling and KDE evaluation
-
-**Description:**
-
-**Legacy NICER likelihood** using kernel density estimation on M-R posterior samples. Resamples masses during each evaluation (slower, non-deterministic). For backward compatibility only — use the flow-based version for new analyses. See {ref}`likelihood-nicer` for a comparison of the two approaches.
+Uses pre-trained normalizing flows on M-R posteriors. Pre-samples masses once at initialization for efficient, deterministic evaluation. See {class}`~jesterTOV.inference.likelihoods.nicer.NICERLikelihood` for the full API. For information on training custom flows from NICER posterior samples, see {doc}`training_flows`.
 
 ::::
 
@@ -639,7 +586,7 @@ Example `mock_observations.json`:
 
 ## Samplers
 
-Choose a sampling algorithm for Bayesian inference. JESTER supports five backends with different strengths. For a conceptual comparison, see {ref}`overview-samplers`. The sampler base class is {class}`~jesterTOV.inference.samplers.jester_sampler.JesterSampler`. All samplers produce a {class}`~jesterTOV.inference.samplers.jester_sampler.SamplerOutput` with posterior samples, log-probabilities, and metadata. The base Pydantic schema is {class}`~jesterTOV.inference.config.schema.BaseSamplerConfig`.
+Choose a sampling algorithm for Bayesian inference. JESTER supports three backends: SMC with a random walk kernel, nested sampling, and EOS reweighting. For a conceptual comparison, see {ref}`overview-samplers`. The sampler base class is {class}`~jesterTOV.inference.samplers.jester_sampler.JesterSampler`. All samplers produce a {class}`~jesterTOV.inference.samplers.jester_sampler.SamplerOutput` with posterior samples, log-probabilities, and metadata. The base Pydantic schema is {class}`~jesterTOV.inference.config.schema.BaseSamplerConfig`.
 
 ### Sequential Monte Carlo with random walk
 
@@ -725,55 +672,6 @@ sampler:
 
 ::::
 
-### Sequential Monte Carlo with NUTS
-
-BlackJAX SMC with adaptive tempering and No-U-Turn Sampler (NUTS) kernel. **EXPERIMENTAL — use with caution.** For a detailed explanation of the SMC framework, see {ref}`sampler-smc`. The Python class is {class}`~jesterTOV.inference.samplers.blackjax.smc.nuts.BlackJAXSMCNUTSSampler`. The Pydantic config schema is {class}`~jesterTOV.inference.config.schema.SMCNUTSSamplerConfig`.
-
-::::{dropdown} **Sequential Monte Carlo with NUTS Configuration**
-
-```{warning}
-This sampler is experimental and may produce unstable results, use at own risk. Use the SMC with a random walk sampler for stable production analyses.
-```
-
-```yaml
-sampler:
-  type: "smc-nuts"              # Sampler type identifier (EXPERIMENTAL)
-  output_dir: "./outdir/"       # Output directory for results
-  n_eos_samples: 10000          # Number of final posterior samples
-  log_prob_batch_size: 1000     # Batch size for log-probability evaluation
-
-  n_particles: 10000            # Number of SMC particles
-  n_mcmc_steps: 1               # NUTS steps per tempering stage
-  target_ess: 0.9               # Target effective sample size (ESS) fraction
-
-  init_step_size: 0.01          # Initial NUTS step size
-  mass_matrix_base: 0.2         # Base value for mass matrix diagonal
-  mass_matrix_param_scales: {}  # Per-parameter mass matrix scaling
-  target_acceptance: 0.7        # Target acceptance rate for step size adaptation
-  adaptation_rate: 0.3          # Rate of step size adaptation
-```
-
-**Field Details:**
-
-- **`init_step_size`** (`float`, default: `0.01`) - Initial step size for NUTS integrator
-- **`mass_matrix_base`** (`float`, default: `0.2`) - Base diagonal value for mass matrix
-- **`mass_matrix_param_scales`** (`dict`, default: `{}`) - Per-parameter scaling factors for mass matrix
-- **`target_acceptance`** (`float`, default: `0.7`) - Target acceptance probability for step size tuning
-- **`adaptation_rate`** (`float`, default: `0.3`) - Adaptation rate for step size controller
-
-**Output:**
-- Posterior samples with equal weights
-- Effective sample size (ESS) statistics per tempering stage
-
-**When to Use:**
-- **EXPERIMENTAL** — not recommended for production use
-- High-dimensional posteriors where gradient information helps
-- When NUTS kernel stability can be verified
-
-**Warning:** This sampler is experimental. Use SMC Random Walk for production analyses.
-
-::::
-
 ### EOS reweighting
 
 Evaluates jester's GPU-accelerated likelihoods on a discrete set of tabulated EOS curves (M, $\Lambda$, R tables) rather than sampling a parametric EOS model. Returns the marginal log-likelihood per EOS and the Bayesian evidence $\log Z$. The Python class is {class}`~jesterTOV.inference.samplers.eos_reweighting.EOSReweightingSampler`. The Pydantic config schema is {class}`~jesterTOV.inference.config.schema.EOSReweightingConfig`.
@@ -832,7 +730,7 @@ postprocessing:
 - `metadata/log_Z`, `metadata/log_Z_std`, `metadata/N_eff`, `metadata/N_eff_fraction` — evidence scalars
 - `metadata/n_eos`, `metadata/n_resampled` — number of input curves and resampled posterior draws
 
-**Supported likelihoods.** Because the EOS is only known through its tabulated $(M, \Lambda, R)$ curve, `likelihoods` may only contain types that depend purely on these neutron-star observables: `gw`, `nicer`, `radio`, and `zero`. Likelihoods that need EOS-level structure (density, pressure, sound speed, ...) — `gw_resampled`, `nicer_kde`, `chieft`, `constraints_eos`, `constraints_tov`, `constraints_esym`, `constraints_gamma`, `rex` — are rejected at config-validation time with a clear error, since they need information not available from tabulated curves or require additional sampling.
+**Supported likelihoods.** Because the EOS is only known through its tabulated $(M, \Lambda, R)$ curve, `likelihoods` may only contain types that depend purely on these neutron-star observables: `gw`, `nicer`, `radio`, and `zero`. Likelihoods that need EOS-level structure (density, pressure, sound speed, ...) — `chieft`, `constraints_eos`, `constraints_tov`, `constraints_esym`, `constraints_gamma`, `rex` — are rejected at config-validation time with a clear error, since they need information not available from tabulated curves or require additional sampling.
 
 **Postprocessing.** Because the resampled posterior only contains $(M, \Lambda, R)$ curves, postprocessing for this sampler produces only the mass-radius and mass-Lambda plots — there is no NEP/CSE parameter posterior, density/pressure/cs2 profile, or TOV central-density diagnostic available to build a cornerplot, pressure-density plot, cs2 plot, histograms, or contours from. The top-level `postprocessing` block uses the lighter {class}`~jesterTOV.inference.config.schemas.eos_reweighting.EOSReweightingPostprocessingConfig` schema (`enabled`, `injection_eos_path`, `plot_format` only) rather than the full {class}`~jesterTOV.inference.config.schema.PostprocessingConfig` used by the parametric samplers. `injection_eos_path` follows the same NPZ format as for the other samplers (see the "Postprocessing" section above) and is typically one of the tabulated EOS files under `jesterTOV/tabulated_eos/lalsuite/` when validating against a known injected EOS. Postprocessing runs automatically after `run_jester_inference config.yaml` (unless `postprocessing.enabled: false`), and can also be triggered standalone with `run_jester_postprocessing config.yaml`.
 
