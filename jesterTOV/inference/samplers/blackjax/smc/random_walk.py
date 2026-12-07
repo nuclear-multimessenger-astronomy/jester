@@ -1,6 +1,6 @@
 """SMC with Gaussian Random Walk Metropolis-Hastings kernel."""
 
-from typing import Callable, cast
+from typing import Callable, NamedTuple, cast
 
 import jax
 import jax.numpy as jnp
@@ -18,11 +18,27 @@ from jesterTOV.inference.samplers.blackjax.smc.base import BlackjaxSMCSampler
 from jesterTOV.logging_config import get_logger
 
 from blackjax.mcmc import random_walk
+from blackjax.mcmc.random_walk import RWState
 from blackjax.smc import extend_params
 from blackjax.smc.tuning.from_kernel_info import update_scale_from_acceptance_rate
 from blackjax.smc.tuning.from_particles import particles_covariance_matrix
 
+from jesterTOV.inference.samplers.blackjax.smc.independence import (
+    BoxLogit,
+    fit_proposal,
+    sample_student_t,
+    student_t_log_density,
+)
+
 logger = get_logger("jester")
+
+
+class MixedMoveInfo(NamedTuple):
+    """Information of one move of the mixed random-walk / independence kernel."""
+
+    acceptance_rate: Array
+    is_accepted: Array
+    refreshed: Array  # an independence move was accepted: the particle is a fresh draw
 
 
 class BlackJAXSMCRandomWalkSampler(BlackjaxSMCSampler):
@@ -160,11 +176,24 @@ class BlackJAXSMCRandomWalkSampler(BlackjaxSMCSampler):
         def parameters_of(particles: Array) -> Array:
             return particles[:, :n_dim] if cache else particles
 
+        p_ind = config.independence_probability
+        if p_ind > 0:
+            smc_step_fn, add_independence_params = self._mixed_kernel(
+                loglikelihood_fn, initial_particles, init_cov, cache, n_dim, config
+            )
+        else:
+
+            def add_independence_params(params: dict, particles: Array) -> dict:
+                return params
+
         # Init function for random walk
         mcmc_init_fn = random_walk.init
 
         if not config.adaptive_step_size:
-            init_params = extend_params({"cov": init_cov})  # type: ignore[arg-type]
+            init_params = add_independence_params(
+                extend_params({"cov": init_cov}),  # type: ignore[arg-type]
+                initial_particles,
+            )
 
             # Define parameter update function with covariance adaptation only
             def fixed_sigma_update_fn(key, previous_params, state, info):
@@ -177,7 +206,10 @@ class BlackJAXSMCRandomWalkSampler(BlackjaxSMCSampler):
                 cov = particles_covariance_matrix(parameters_of(state.particles))
                 cov = jnp.atleast_2d(cov)
                 scaled_cov = cov * (config.random_walk_sigma**2)
-                return extend_params({"cov": scaled_cov})  # type: ignore[arg-type]
+                return add_independence_params(
+                    extend_params({"cov": scaled_cov}),  # type: ignore[arg-type]
+                    parameters_of(state.particles),
+                )
 
             return smc_step_fn, mcmc_init_fn, init_params, fixed_sigma_update_fn  # type: ignore[return-value]
 
@@ -210,10 +242,13 @@ class BlackJAXSMCRandomWalkSampler(BlackjaxSMCSampler):
         else:
             initial_scale = jnp.ones(n_particles)
 
-        init_params = {
-            "cov": extend_params({"cov": init_cov})["cov"],  # type: ignore[arg-type]
-            "scale": initial_scale,
-        }
+        init_params = add_independence_params(
+            {
+                "cov": extend_params({"cov": init_cov})["cov"],  # type: ignore[arg-type]
+                "scale": initial_scale,
+            },
+            initial_particles,
+        )
 
         def adaptive_scale_update_fn(key, previous_params, state, info):
             """Adapt proposal covariance shape and per-particle step-size scale.
@@ -242,12 +277,107 @@ class BlackJAXSMCRandomWalkSampler(BlackjaxSMCSampler):
                 target_acceptance_rate=config.target_acceptance_rate,
             )
 
-            return {
-                "cov": extend_params({"cov": scaled_cov})["cov"],  # type: ignore[arg-type]
-                "scale": new_scale,
-            }
+            return add_independence_params(
+                {
+                    "cov": extend_params({"cov": scaled_cov})["cov"],  # type: ignore[arg-type]
+                    "scale": new_scale,
+                },
+                parameters_of(state.particles),
+            )
 
         return smc_step_fn, mcmc_init_fn, init_params, adaptive_scale_update_fn
+
+    def _prior_box(self) -> BoxLogit:
+        """The bounds of each flat parameter: those of a uniform prior, infinite for any other prior."""
+        bounds: dict[str, tuple[float, float]] = {}
+
+        def visit(prior: Prior) -> None:
+            base = getattr(prior, "base_prior", None)
+            if isinstance(base, list):
+                for p in base:
+                    visit(p)
+                return
+            lo, hi = getattr(prior, "xmin", None), getattr(prior, "xmax", None)
+            for name in prior.parameter_names:
+                if lo is None or hi is None:
+                    bounds[name] = (-jnp.inf, jnp.inf)
+                else:
+                    bounds[name] = (float(lo), float(hi))
+
+        visit(self.prior)
+        lower = self._flatten_fn({k: jnp.asarray(v[0]) for k, v in bounds.items()})
+        upper = self._flatten_fn({k: jnp.asarray(v[1]) for k, v in bounds.items()})
+        return BoxLogit(lower, upper)
+
+    def _mixed_kernel(
+        self,
+        loglikelihood_fn: Callable,
+        initial_particles: Array,
+        init_cov: Array,
+        cache: bool,
+        n_dim: int,
+        config: SMCRandomWalkSamplerConfig,
+    ) -> tuple[Callable, Callable]:
+        """The MCMC move that is an independence move with probability ``independence_probability``
+        and a random-walk move otherwise (see :mod:`...smc.independence`), and the function that adds
+        the proposal fitted to the particles to the kernel parameters.
+
+        Choosing the kind of move at random, independently of the state, gives a mixture of two
+        Metropolis-Hastings kernels, each of which leaves the tempered target invariant. The proposal is
+        computed for both kinds and the likelihood evaluated once, at the chosen one.
+        """
+        box = self._prior_box()
+        p_ind, dof, scale_ind = (
+            config.independence_probability,
+            config.independence_dof,
+            config.independence_scale,
+        )
+        logger.info(
+            f"Independence moves: probability {p_ind}, Student-t with {dof} degrees of freedom, "
+            f"scale {scale_ind}, in logit coordinates of the prior box"
+        )
+
+        def log_q(x: Array, mean: Array, chol: Array) -> Array:
+            return student_t_log_density(
+                box.to_z(x), mean, chol, dof
+            ) + box.log_abs_dz_dx(x)
+
+        def step(rng_key, state, logdensity_fn, **params):
+            cov = params.get("cov", init_cov)
+            rw_scale = params.get("scale", 1.0)
+            mean, chol = params["ind_mean"], params["ind_chol"]
+            k_choice, k_rw, k_ind, k_accept = jax.random.split(rng_key, 4)
+            x = state.position[:n_dim] if cache else state.position
+            use_ind = jax.random.uniform(k_choice) < p_ind
+            x_rw = x + jax.random.multivariate_normal(
+                k_rw, jnp.zeros_like(x), (rw_scale**2) * cov
+            )
+            x_ind = box.to_x(sample_student_t(k_ind, mean, chol, dof))
+            x_new = jnp.where(use_ind, x_ind, x_rw)
+            log_q_ratio = jnp.where(
+                use_ind, log_q(x, mean, chol) - log_q(x_new, mean, chol), 0.0
+            )
+            position = jnp.append(x_new, loglikelihood_fn(x_new)) if cache else x_new
+            logdensity = logdensity_fn(position)
+            log_accept = logdensity - state.logdensity + log_q_ratio
+            log_accept = jnp.where(jnp.isnan(log_accept), -jnp.inf, log_accept)
+            accept = jnp.log(jax.random.uniform(k_accept)) < log_accept
+            new_state = RWState(
+                jnp.where(accept, position, state.position),
+                jnp.where(accept, logdensity, state.logdensity),
+            )
+            info = MixedMoveInfo(
+                acceptance_rate=jnp.exp(jnp.minimum(log_accept, 0.0)),
+                is_accepted=accept,
+                refreshed=accept & use_ind,
+            )
+            return new_state, info
+
+        def add_independence_params(params: dict, particles: Array) -> dict:
+            mean, chol = fit_proposal(particles, box, scale_ind, dof)
+            return {**params, "ind_mean": mean[None], "ind_chol": chol[None]}
+
+        return step, add_independence_params
 
     @staticmethod
     def _pretune_scale(
