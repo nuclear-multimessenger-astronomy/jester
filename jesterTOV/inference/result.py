@@ -21,7 +21,6 @@ logger = get_logger("jester")
 
 SamplerType = Literal[
     "blackjax_smc_rw",
-    "blackjax_smc_nuts",
     "blackjax_ns_aw",
     "eos_reweighting",
 ]
@@ -39,7 +38,7 @@ class InferenceResult:
     Attributes
     ----------
     sampler_type : SamplerType
-        Sampler backend type ("blackjax_smc_rw", "blackjax_smc_nuts", "blackjax_ns_aw", or "eos_reweighting")
+        Sampler backend type ("blackjax_smc_rw", "blackjax_ns_aw", or "eos_reweighting")
     posterior : Dict[str, np.ndarray]
         All posterior samples including parameters, derived quantities, and sampler-specific data
     metadata : Dict[str, Any]
@@ -127,8 +126,6 @@ class InferenceResult:
         sampler_class_name = sampler.__class__.__name__
         if "SMCRandomWalk" in sampler_class_name:
             sampler_type = "blackjax_smc_rw"
-        elif "SMCNUTS" in sampler_class_name:
-            sampler_type = "blackjax_smc_nuts"
         elif "NS" in sampler_class_name or "NestedSampling" in sampler_class_name:
             sampler_type = "blackjax_ns_aw"
         else:
@@ -173,7 +170,7 @@ class InferenceResult:
         # Extract sampler-specific metadata and histories
         histories: Dict[str, np.ndarray] | None = None
 
-        if sampler_type in ["blackjax_smc_rw", "blackjax_smc_nuts"]:
+        if sampler_type == "blackjax_smc_rw":
             # SMC: Get metadata from sampler.metadata dict
             smc_metadata = sampler.metadata  # type: ignore[attr-defined]
 
@@ -748,7 +745,7 @@ class InferenceResult:
             lines.append(f"Fixed parameters: {self.fixed_params}")
 
         # Sampler-specific info
-        if self.sampler_type in ["blackjax_smc_rw", "blackjax_smc_nuts"]:
+        if self.sampler_type == "blackjax_smc_rw":
             lines.append("\nBlackJAX SMC Configuration:")
             lines.append(f"  Kernel type: {self.metadata.get('kernel_type', '?')}")
             lines.append(f"  Particles: {self.metadata.get('n_particles', '?')}")

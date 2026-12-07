@@ -39,9 +39,9 @@ L_sym = UniformPrior(10.0, 200.0, parameter_names=["L_sym"])
 - `type: "smc-rw"` - Sequential Monte Carlo with Random Walk kernel (production ready, **DEFAULT**)
   - Gaussian Random Walk with sigma adaptation
   - Target ESS: 0.9, ~10-30 MCMC steps per tempering level
-- `type: "smc-nuts"` - Sequential Monte Carlo with NUTS kernel (production ready)
-  - NUTS kernel with Hessian-based mass matrix adaptation
-  - More efficient for complex posteriors
+  - Optional `adaptive_step_size` targets a literal acceptance rate (`target_acceptance_rate`,
+    default 0.234) instead of the fixed `random_walk_sigma` throughout; see
+    "Adaptive step size (SMC-RW)" below
 - `type: "blackjax-ns-aw"` - Nested Sampling with Acceptance Walk (experimental)
   - For model comparison and evidence estimation
   - Needs additional testing/fixes
@@ -58,6 +58,24 @@ When a user asks to change a default value (e.g. `penalty_value`), update **all*
 5. **`tests/test_inference/test_config.py`** — update any assertion on the old default
 
 The factory (`likelihoods/factory.py`) passes `config.<field>` through, so no change needed there.
+
+### GW likelihood batching (`StackedGWLikelihood`)
+
+`create_combined_likelihood` builds the GW likelihoods through
+`_create_gw_likelihoods` (`likelihoods/factory.py`):
+- one event: a plain `GWLikelihood` (unchanged behaviour);
+- several events whose flows share an architecture (`_flow_architecture_signature`
+  in `likelihoods/gw.py`): one `StackedGWLikelihood`;
+- several events with different architectures: one `GWLikelihood` per event, with a warning.
+
+`StackedGWLikelihood` stacks the flow weights of all events (`eqx.partition` +
+`jnp.stack`) and evaluates them with one `jax.lax.map` over events
+(`event_batch_size`, default 1) wrapped around the usual map over mass samples
+(`N_masses_batch_size`). A Python loop over per-event likelihoods is unrolled at
+trace time, so compile time and memory under the particle vmap grow with the number
+of events; the stacked version avoids that. Numerically it equals the sum of the
+per-event `GWLikelihood`s for the same seed (tests: `TestStackedGWLikelihood` and
+`TestCombinedLikelihoodFactory` in `tests/test_inference/test_likelihoods.py`).
 
 ### Inference Documentation
 - `docs/inference_index.md` - Navigation hub
@@ -121,7 +139,7 @@ jesterTOV/inference/
 │       ├── smc/         # Sequential Monte Carlo framework
 │       │   ├── base.py  # BlackjaxSMCSampler
 │       │   ├── random_walk.py  # SMC-RW (production ready)
-│       │   └── nuts.py  # SMC-NUTS (production ready)
+│       │   └── persistent_inner_kernel_tuning.py  # update fn gets previous params
 │       └── nested_sampling/
 │           └── ns_aw.py # NS with Acceptance Walk (experimental)
 ├── base/                # Base classes (copied from Jim v0.2.0)
@@ -156,8 +174,7 @@ prepare_gw_flows(config, outdir)   # no-op unless from_bilby_result events exist
   └─ Return updated config with resolved nf_model_dir for each event
     ↓
 Load data (NICER, GW posteriors, ChiEFT, etc.)
-  ├─ Cache downloads from Zenodo
-  └─ Construct KDEs for GW posteriors
+  └─ Cache downloads from Zenodo
     ↓
 create_likelihood() → CombinedLikelihood
   ├─ Individual likelihoods from factory
@@ -165,7 +182,6 @@ create_likelihood() → CombinedLikelihood
     ↓
 create_sampler() → Sampler from SAMPLER_REGISTRY
   ├─ BlackJAXSMCRandomWalkSampler (smc-rw)
-  ├─ BlackJAXSMCNUTSSampler (smc-nuts)
   ├─ BlackJAXNSAWSampler (blackjax-ns-aw)
   └─ EOSReweightingSampler (eos-reweighting)
     ↓
@@ -290,7 +306,6 @@ if unused_params:
 SAMPLER_REGISTRY = {  # in samplers/__init__.py
     "blackjax-ns-aw": BlackJAXNSAWSampler,
     "smc-rw": BlackJAXSMCRandomWalkSampler,
-    "smc-nuts": BlackJAXSMCNUTSSampler,
     "eos-reweighting": EOSReweightingSampler,
 }
 ```
@@ -301,8 +316,7 @@ JesterSampler (base)
     ├─ EOSReweightingSampler (eos_reweighting.py)
     └─ BlackjaxSampler (blackjax/base.py) - Shared transform logic
         ├─ BlackjaxSMCSampler (blackjax/smc/base.py) - SMC framework
-        │   ├─ BlackJAXSMCRandomWalkSampler (blackjax/smc/random_walk.py)
-        │   └─ BlackJAXSMCNUTSSampler (blackjax/smc/nuts.py)
+        │   └─ BlackJAXSMCRandomWalkSampler (blackjax/smc/random_walk.py)
         └─ BlackJAXNSAWSampler (blackjax/nested_sampling/ns_aw.py)
 ```
 
@@ -324,6 +338,48 @@ class SamplerOutput:
 - JAX-compatible (JIT compilation, vmap, grad)
 - Deterministic sampling via `jax.random.PRNGKey`
 
+### Adaptive step size (SMC-RW)
+
+`SMCRandomWalkSamplerConfig.adaptive_step_size` (default `False`) makes the random-walk proposal
+scale adapt toward `target_acceptance_rate` (default 0.234, the Roberts-Rosenthal optimal-scaling
+value for random-walk Metropolis) instead of using a fixed `random_walk_sigma` for the whole run.
+Use it for high-SNR signals (e.g. ET), where the posterior narrows quickly during annealing and a
+fixed sigma otherwise causes the acceptance rate to collapse.
+
+**Why this needed a small custom wrapper, not just a BlackJAX config flag:** BlackJAX already
+ships the exact update rule (`blackjax.smc.tuning.from_kernel_info.update_scale_from_acceptance_rate`,
+the standard Robbins-Monro/Roberts-Rosenthal scheme), but the generic orchestrator jester uses,
+`blackjax.smc.inner_kernel_tuning`, calls `mcmc_parameter_update_fn(key, state, info)` **without**
+the previous step's parameter values — so a running scale can't persist across annealing steps
+through that API alone. `samplers/blackjax/smc/persistent_inner_kernel_tuning.py` is a ~100-line,
+jester-owned drop-in replacement that forwards the previous `parameter_override` into
+`mcmc_parameter_update_fn` (new signature: `(key, previous_parameter_override, new_state, info)`),
+enabling genuine recursive adaptation. `BlackjaxSMCSampler.sample()` (`smc/base.py`) uses this
+wrapper for every SMC kernel (currently only RW).
+
+Do not try to persist adaptation state in a mutated Python closure instead: under
+`jax.lax.while_loop` tracing that is silently a no-op (this broke the step-size adaptation of the
+removed SMC-NUTS kernel).
+
+**Implementation notes** (`smc/random_walk.py`):
+- `mcmc_step_fn` builds the proposal covariance as `(scale**2) * cov`, where `cov` is the usual
+  sigma-scaled empirical covariance (unchanged, recomputed from particles every step) and `scale`
+  is a per-particle multiplicative correction (`1.0` = no-op) that only exists when
+  `adaptive_step_size=True`.
+- `scale` has shape `(n_particles,)` (no leading singleton dim), so BlackJAX's shared-vs-unshared
+  parameter dispatch (`blackjax.smc.from_mcmc.unshared_parameters_and_step_fn`: leading dim `1` ⇒
+  shared/bound once, anything else ⇒ vmapped per particle) treats it as unshared and vmaps it
+  automatically — no manual vmap needed in jester's own code. Because of this, `BlackjaxSMCSampler`
+  no longer blanket-wraps `init_params` in `extend_params` itself; each `_setup_mcmc_kernel` is
+  responsible for shaping its own returned `init_params` (random_walk.py extends `cov` only; a
+  kernel whose parameters are all shared must call `extend_params` on its whole dict).
+- Before annealing starts, `n_pretune_steps` (default 20) pilot Metropolis steps run on the initial
+  prior particles targeting `logprior_fn` (valid since the tempered posterior at λ=0 is the prior),
+  self-correcting a poorly-chosen `random_walk_sigma` before real sampling begins. Set to `0` to
+  skip pretuning.
+- A prototype demonstrating the mechanism (and that the plain BlackJAX API genuinely can't persist
+  state this way) lives outside the package at `../../dev_scripts/adaptive_smc_prototype.py`.
+
 ## Configuration System
 
 ### YAML Configuration
@@ -339,11 +395,10 @@ Configuration files use YAML with Pydantic validation. See `examples/inference/*
   - Grid parameters: ndat, min_nsat, etc.
 - `prior`: Path to `.prior` specification file (bilby-style Python)
 - `likelihoods`: List of observational constraints (discriminated union)
-  - Available types: gw, gw_resampled, nicer, radio, chieft, rex, eos_constraints, tov_constraints, gamma_constraints, zero
+  - Available types: gw, nicer, radio, chieft, rex, eos_constraints, tov_constraints, gamma_constraints, zero, mock_mr
   - Each likelihood has `enabled` flag and type-specific parameters
 - `sampler`: Sampler configuration (discriminated union by type)
-  - SMC-RW: n_particles, n_mcmc_steps, target_ess, etc.
-  - SMC-NUTS: n_particles, n_mcmc_steps, target_ess, etc.
+  - SMC-RW: n_particles, n_mcmc_steps, target_ess, random_walk_sigma, adaptive_step_size, etc.
   - NS-AW: n_live_points, max_samples, etc.
 - `data_paths`: Override default data file locations (optional)
 - `outdir`: Output directory for results (default: "outdir")
@@ -355,23 +410,23 @@ Configuration files use YAML with Pydantic validation. See `examples/inference/*
      - **From bilby result**: set `from_bilby_result` to a bilby HDF5 path; jester extracts posterior samples and trains a flow automatically via `prepare_gw_flows()` in `run_inference.py`
    - `GWEventConfig` fields: `name` (required), `nf_model_dir`, `from_bilby_result`, `flow_config`, `retrain_flow`
    - `from_bilby_result` and `nf_model_dir` are mutually exclusive; `flow_config`/`retrain_flow` only valid with `from_bilby_result`
-2. `GWResampledLikelihoodConfig` - GW with resampling during MCMC
-3. `NICERLikelihoodConfig` - X-ray timing
+   - `use_float32`: evaluate the flows in float32 (MAF + rational quadratic spline only); `event_batch_size`: see "GW likelihood batching" above
+2. `NICERLikelihoodConfig` - X-ray timing
    - per pulsar: `amsterdam_model_dir` and/or `maryland_model_dir`, e.g.
      `jesterTOV/inference/flows/models/nicer/j0437/stammler`; relative paths fall back to the
      repo root (`resolve_nicer_model_dir` in `likelihoods/nicer.py`)
    - registry of analyses (Zenodo file, headline M/R, links): `data/nicer_analyses.py`;
      regenerate samples with `data/NICER/download_nicer.py`; docs tables are generated
      from the registry by `docs/overview/likelihoods/generate_nicer_tables.py`
-4. `RadioLikelihoodConfig` - Radio pulsar timing
+3. `RadioLikelihoodConfig` - Radio pulsar timing
    - database: "FIDUCEO" or "FIDUCEO2"
-5. `ChiEFTLikelihoodConfig` - Chiral EFT constraints
+4. `ChiEFTLikelihoodConfig` - Chiral EFT constraints
    - nb_n: number of density points
-6. `REXLikelihoodConfig` - PREX/CREX neutron skin
-7. `EOSConstraintsLikelihoodConfig` - EOS physical validity (causality, stability)
-8. `TOVConstraintsLikelihoodConfig` - TOV solver success
-9. `GammaConstraintsLikelihoodConfig` - Spectral gamma bounds
-10. `ZeroLikelihoodConfig` - Prior-only sampling (no data)
+5. `REXLikelihoodConfig` - PREX/CREX neutron skin
+6. `EOSConstraintsLikelihoodConfig` - EOS physical validity (causality, stability)
+7. `TOVConstraintsLikelihoodConfig` - TOV solver success
+8. `GammaConstraintsLikelihoodConfig` - Spectral gamma bounds
+9. `ZeroLikelihoodConfig` - Prior-only sampling (no data)
 
 **IMPORTANT**: When modifying any file under `config/schemas/`, update `docs/inference/yaml_reference.md` by hand to keep the user documentation in sync.
 

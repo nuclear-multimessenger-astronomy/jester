@@ -1,81 +1,47 @@
 # SMC with Random Walk Kernel - Example Configurations
 
-This directory contains example configurations for Sequential Monte Carlo (SMC) sampling with the Gaussian Random Walk Metropolis-Hastings kernel from BlackJAX.
+This directory contains example configurations for Sequential Monte Carlo (SMC) sampling with
+the Gaussian random-walk Metropolis-Hastings kernel from BlackJAX (`type: "smc-rw"`).
 
 ## Directory Structure
 
-Each subdirectory contains a complete configuration for a specific constraint type:
+Each subdirectory contains a complete configuration for one constraint:
 
 - **`prior/`** - Prior-only sampling (no observational constraints, for testing)
-- **`GW170817/`** - Gravitational wave event GW170817 constraint
-- **`NICER_J0030/`** - NICER X-ray timing observations of PSR J0030+0451
-- **`NICER_J0740/`** - NICER X-ray timing observations of PSR J0740+6620
-- **`chiEFT/`** - Chiral Effective Field Theory constraints (low-density EOS)
+- **`GW170817/`** - Gravitational wave event GW170817
+- **`NICER_J0030/`, `NICER_J0437/`, `NICER_J0614/`, `NICER_J0740/`** - NICER X-ray timing of the respective pulsars
+- **`chiEFT/`, `chiEFT_peakCSE/`** - Chiral effective field theory constraints (low-density EOS)
 - **`radio/`** - Radio pulsar mass measurements (J1614-2230, J0740+6620)
+- **`mock_mr/`** - Mock mass-radius measurements
 
 ## Running Examples
 
-### Quick Test (Prior-only)
 ```bash
-cd prior
-uv run run_jester_inference config.yaml
-```
-
-### With Real Constraints
-```bash
-# GW170817
 cd GW170817
 uv run run_jester_inference config.yaml
-
-# NICER J0030
-cd NICER_J0030
-uv run run_jester_inference config.yaml
 ```
 
-## Configuration Highlights
+Runs with GW or NICER likelihoods are best run on a GPU.
 
-### Random Walk Kernel Settings
-- **`type: "smc-rw"`** - SMC with Gaussian random walk kernel
-- **`n_particles: 1000`** - Reduced for testing (use 10000 for production)
-- **`n_mcmc_steps: 10`** - More steps needed compared to NUTS
-- **`random_walk_sigma: 0.1`** - Step size for Gaussian proposals
-- **`target_acceptance: 0.5`** - Lower target than NUTS (typical for RW)
-- **`adaptation_rate: 0.3`** - Adaptation rate for sigma tuning
+## Sampler Settings
 
-### When to Use Random Walk
-- Low-dimensional problems (< 20 parameters)
-- When simplicity and robustness are priorities
-- When computational budget is limited per step
-- Debugging and initial exploration
-- When NUTS has convergence issues
+- **`n_particles`** - 2000-5000 in these examples
+- **`n_mcmc_steps: 10`** - Random-walk steps per tempering level
+- **`random_walk_sigma`** - Scale of the Gaussian proposal, relative to the covariance of the current particles (0.05-0.1 here)
+- **`target_ess: 0.9`** - Effective sample size targeted when choosing the next tempering level
 
-## Comparison with NUTS
-
-For the same problems using NUTS kernel, use sampler type `"smc-nuts"` instead.
-
-**Random Walk vs NUTS Trade-offs**:
-- Random Walk (`smc-rw`): Simpler, lower per-step cost, needs more MCMC steps, easier to debug
-- NUTS (`smc-nuts`): More efficient, needs fewer steps, automatic adaptation, higher per-step cost
-
-## File Contents
-
-Each subdirectory contains:
-- `config.yaml` - Full inference configuration
-- `prior.prior` - Prior specification (bilby-style format)
-- `outdir/` - Output directory (created during sampling)
-
-## Notes
-
-- All examples use `metamodel_cse` transform with 8 CSE parameters
-- Particle counts are reduced (1000) for testing; use 10000+ for production
-- MCMC steps increased (10 vs 5 for NUTS) to compensate for simpler kernel
-- EOS samples are also reduced (1000) for testing
-- See YAML reference documentation for complete parameter descriptions
+The proposal covariance is re-estimated from the particles at every tempering level. Optionally,
+`adaptive_step_size: true` additionally tunes a per-particle step size towards
+`target_acceptance_rate` (default 0.234). This helps for narrow, high-SNR posteriors where the
+acceptance rate of a fixed `random_walk_sigma` collapses during tempering; for the examples here
+it gives the same posterior as the fixed sigma.
 
 ## Tuning Recommendations
 
-If you find poor performance:
-1. Increase `n_mcmc_steps` (try 20-50 for difficult posteriors)
-2. Adjust `random_walk_sigma` (check acceptance rates in metadata)
-3. Target acceptance rate ~0.3-0.5 is typical for random walk
-4. Consider switching to NUTS if problem is high-dimensional
+If the acceptance rate (stored in the result metadata and shown in `smc_diagnostics.png`) is very
+low or very high:
+1. Adjust `random_walk_sigma`, or set `adaptive_step_size: true`
+2. Increase `n_mcmc_steps` (20-50 for difficult posteriors)
+3. Increase `n_particles` if the effective sample size stays low
+
+See the YAML reference documentation for all parameters.

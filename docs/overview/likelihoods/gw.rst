@@ -50,8 +50,23 @@ Mass pairs where either component exceeds :math:`M_\mathrm{TOV}` receive a large
 Fixing the mass grid at initialization ensures deterministic and smooth likelihood evaluations across all EOS candidates, which is important for sampler convergence.
 Because JAX parallelises the evaluation over all :math:`N` pairs efficiently on GPU, large :math:`N` (the default is 2000) can be used at little extra cost, making the estimator close to a proper Monte Carlo integral over the GW posterior.
 
-The default implementation is :class:`~jesterTOV.inference.likelihoods.gw.GWLikelihood`.
-A stochastic variant, :class:`~jesterTOV.inference.likelihoods.gw.GWLikelihoodResampled`, which draws fresh mass pairs at every likelihood call, is also available but not recommended for production runs.
+The implementation is :class:`~jesterTOV.inference.likelihoods.gw.GWLikelihood`.
+
+**Several events.** When several events are listed and their flows share the same architecture (true for all flows shipped with JESTER), they are evaluated together by :class:`~jesterTOV.inference.likelihoods.gw.StackedGWLikelihood`: the flow weights of all events are stacked and evaluated in a single ``jax.lax.map``, processing ``event_batch_size`` events at a time (default 1). This gives the same log-likelihood as one :class:`~jesterTOV.inference.likelihoods.gw.GWLikelihood` per event, but compiles faster and keeps memory flat as the number of events grows. Events with different flow architectures fall back to one likelihood per event.
+
+**Float32 evaluation.** Setting ``use_float32: true`` evaluates the flows in single precision, while the rest of the inference stays in double precision. This was measured to be 1.9-2.8x faster on a GPU when the flow evaluation dominates the cost (many events or large ``N_masses_evaluation``); for a single event the TOV solver dominates and the gain is small (about 7% for GW170817). Posteriors agree with float64 within the seed-to-seed scatter of the sampler. It is supported for masked autoregressive flows with rational quadratic spline transformers, which is what JESTER trains by default.
+
+.. code-block:: yaml
+
+   likelihoods:
+     - type: gw
+       enabled: true
+       events:
+         - name: GW170817
+         - name: GW190425
+       N_masses_evaluation: 2000
+       event_batch_size: 1
+       use_float32: true
 
 ----
 

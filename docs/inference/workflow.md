@@ -22,8 +22,6 @@ See the {ref}`YAML Configuration Reference <yaml-reference>` for a full descript
 
 The prior specification file (`.prior`) is parsed into a {class}`~jesterTOV.inference.base.prior.CombinePrior` object. Any parameter declared with `Fixed(...)` is extracted into a separate `fixed_params` dictionary and excluded from the sampling space. Fixed parameters are still passed through the transform as constants.
 
-If a likelihood that requires per-sample random keys is enabled (currently `gw_resampled` or `nicer_kde`), a `_random_key` parameter is added to the prior automatically.
-
 For the `metamodel_cse` EOS, the CSE grid parameters (`p_0`, ..., `p_N`) are generated programmatically based on the `nb_CSE` field in the config; they do not need to appear in the `.prior` file. The full expanded prior is printed to the log at startup.
 
 ## 3. Transform setup
@@ -44,7 +42,7 @@ All enabled likelihoods are instantiated and wrapped in a {class}`~jesterTOV.inf
 
 ## 6. Sampler setup
 
-The sampler is created from the `sampler` block in the config via the sampler registry. All backends (SMC-RW, SMC-NUTS, NS-AW, EOS reweighting) share the same {class}`~jesterTOV.inference.samplers.jester_sampler.JesterSampler` interface. The sampler holds references to the prior, the likelihood, and the transform; it applies the transform internally before likelihood evaluation.
+The sampler is created from the `sampler` block in the config via the sampler registry. All backends (SMC-RW, NS-AW, EOS reweighting) share the same {class}`~jesterTOV.inference.samplers.jester_sampler.JesterSampler` interface. The sampler holds references to the prior, the likelihood, and the transform; it applies the transform internally before likelihood evaluation.
 
 Before sampling begins, `jester` runs a quick sanity check: it draws three prior samples, pushes them through the transform, and evaluates the likelihood. The resulting log-probabilities are printed to the log. A row of `-inf` values at this stage usually indicates a misconfigured likelihood or EOS parameters outside the valid physical range.
 

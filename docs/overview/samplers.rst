@@ -8,7 +8,7 @@ JESTER provides modern Bayesian sampling algorithms optimized for EOS inference 
 Sequential Monte Carlo (SMC)
 -----------------------------
 
-Adaptive tempering with Random Walk or NUTS kernels. Recommended default.
+Adaptive tempering with a Gaussian random walk kernel. Recommended default.
 
 :doc:`samplers/smc`
 

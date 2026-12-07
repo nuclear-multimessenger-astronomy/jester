@@ -557,38 +557,6 @@ if not config.enabled:
     return None  # Or skip entirely
 ```
 
-## Advanced: resampling during likelihood call
-
-Some likelihoods (like GW posteriors) require resampling during MCMC. See `GWLikelihoodResampled` for an example:
-
-```python
-class ResamplingLikelihood(LikelihoodBase):
-    """Likelihood that resamples from posterior at each evaluation."""
-
-    def __init__(self, posterior_samples: Array, n_resample: int = 1000):
-        """Initialize with posterior samples from other analyses."""
-        self.posterior_samples = posterior_samples
-        self.n_resample = n_resample
-
-    def evaluate(self, params: dict, data: Any, rng_key: Any = None) -> float:
-        """Evaluate by resampling posterior."""
-        if rng_key is None:
-            rng_key = jax.random.PRNGKey(0)
-
-        # Resample from posterior
-        indices = jax.random.choice(
-            rng_key, len(self.posterior_samples), shape=(self.n_resample,)
-        )
-        samples = self.posterior_samples[indices]
-
-        # Compute likelihood for each sample
-        # ... (compare with model predictions)
-
-        return log_likelihood
-```
-
-Resampling likelihoods need special handling in the sampler to pass PRNGKey.
-
 ## Need Help?
 
 - See existing implementations: `jesterTOV/inference/likelihoods/nicer.py`, `gw.py`

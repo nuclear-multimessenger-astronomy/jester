@@ -29,7 +29,6 @@ Schema Classes
    schema.BaseSamplerConfig
    schema.BlackJAXNSAWConfig
    schema.SMCRandomWalkSamplerConfig
-   schema.SMCNUTSSamplerConfig
    schema.EOSReweightingConfig
    schema.EOSReweightingInferenceConfig
    schema.PostprocessingConfig
