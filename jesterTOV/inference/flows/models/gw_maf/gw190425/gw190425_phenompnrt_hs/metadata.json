@@ -7,7 +7,7 @@
     "lambda_1",
     "lambda_2"
   ],
-  "filepath": "../../../../../data/gw190425/gw190425_phenompnrt-hs_posterior.npz",
+  "filepath": "/Users/Woute029/Documents/Code/projects/jester_review/jester/jesterTOV/inference/flows/models/gw_maf/gw190425/gw190425_phenompnrt_hs/../../../../../data/gw190425/gw190425_phenompnrt-hs_posterior.npz",
   "flow_type": "masked_autoregressive_flow",
   "num_epochs": 3000,
   "learning_rate": 0.0001,

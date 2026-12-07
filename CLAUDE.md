@@ -315,7 +315,6 @@ uv run pytest tests/
 
 **CI/CD Test Dependencies**:
 - LaTeX packages (texlive-latex-base, texlive-latex-extra, dvipng, cm-super) for matplotlib plotting tests
-- IPython (added to `[tests]` dependencies) required by fastprogress (BlackJAX transitive dependency)
 - `pandoc` installed in the `notebooks` CI job (required by `nbsphinx`/`nbconvert`)
 
 ## Code Quality Standards
@@ -490,10 +489,10 @@ uv build
 git tag v0.x.x
 git push origin v0.x.x
 
-# 6. PyPI publishing is NOT possible - jester depends on a specific fork of blackjax
-# (https://github.com/handley-lab/blackjax) which cannot be published to PyPI.
-# Users install directly from the GitHub repository via git clone.
+# 6. PyPI publishing: since issue #182, blackjax comes from PyPI (blackjax>=1.7.1, which
+# includes nested sampling), so nothing blocks a PyPI release any more. Until the first
+# PyPI upload, users install directly from the GitHub repository via git clone.
 ```
 
-**If `uv build` hangs or produces a multi-GB artifact**: hatchling only reads the *root* `.gitignore` and silently ignores nested per-directory `.gitignore` files (see [pypa/hatch#1273](https://github.com/pypa/hatch/issues/1273), [#1203](https://github.com/pypa/hatch/issues/1203)). Data caches excluded only by a nested `.gitignore` (e.g. `jesterTOV/inference/data/NICER/.gitignore` for `zenodo_data/`) get walked and bundled anyway, which is what caused a 20-minute hang and a 19GB `dist/jestertov-0.2.0.tar.gz` in the past. `exclude` patterns for such paths must be listed explicitly in `pyproject.toml`, and should live under the top-level `[tool.hatch.build]` table (not just `[tool.hatch.build.targets.sdist]`) so they also apply to the wheel target — otherwise the installable wheel bundles the same large files. If a build ever hangs again, check `du -sh jesterTOV/* dist/*` for oversized directories/artifacts before assuming it's just slow.
+**If `uv build` hangs or produces a multi-GB artifact**: hatchling only reads the *root* `.gitignore` and silently ignores nested per-directory `.gitignore` files (see [pypa/hatch#1273](https://github.com/pypa/hatch/issues/1273), [#1203](https://github.com/pypa/hatch/issues/1203)). Data caches excluded only by a nested `.gitignore` (e.g. `jesterTOV/inference/data/NICER/.gitignore` for `zenodo_data/`) get walked and bundled anyway, which is what caused a 20-minute hang and a 19GB `dist/jestertov-0.2.0.tar.gz` in the past. `exclude` patterns for such paths must be listed explicitly in `pyproject.toml`, and should live under the top-level `[tool.hatch.build]` table (not just `[tool.hatch.build.targets.sdist]`) so they also apply to the wheel target — otherwise the installable wheel bundles the same large files. If a build ever hangs again, check `du -sh jesterTOV/* dist/*` for oversized directories/artifacts before assuming it's just slow. Keep every exclude pattern scoped to the directory of the nested `.gitignore` it mirrors: a global pattern such as `"*.npz"` once silently dropped `jesterTOV/crust_files/*.npz` from the wheel, so a pip-installed jester could not build any metamodel EOS ("Crust 'DH' not found ... Available crusts: []"). Before uploading, check that every `git ls-files jesterTOV` path is in the wheel (`python -m zipfile -l dist/*.whl`), install the wheel into a clean venv and run an example with `dry_run: true`. hatchling also packages untracked files that no `.gitignore` covers, so build releases from a fresh clone.
 ```

@@ -137,7 +137,7 @@ class BlackJAXNSAWSampler(BlackjaxSampler):
         except ImportError as e:
             raise ImportError(
                 "BlackJAX nested sampling not found. Install with: "
-                "pip install git+https://github.com/handley-lab/blackjax@nested_sampling"
+                "pip install 'blackjax>=1.7.1'"
             ) from e
 
         # Note: The actual nested sampler is created in sample() method
