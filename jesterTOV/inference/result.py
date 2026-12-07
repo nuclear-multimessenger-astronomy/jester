@@ -191,6 +191,10 @@ class InferenceResult:
                     "logZ_err": float(smc_metadata["logZ_err"]),
                 }
             )
+            # Diagnostics of the independence moves and of particle diversity (absent in older runs)
+            for name in ("mean_refreshed", "final_unique_fraction"):
+                if name in smc_metadata:
+                    metadata[name] = float(smc_metadata[name])
 
             # Extract histories
             histories = {
@@ -201,6 +205,10 @@ class InferenceResult:
                 "acceptance_history": np.array(smc_metadata["acceptance_history"]),
                 "log_evidence_history": np.array(smc_metadata["log_evidence_history"]),
             }
+            if "refreshed_history" in smc_metadata:
+                histories["refreshed_history"] = np.array(
+                    smc_metadata["refreshed_history"]
+                )
 
         elif sampler_type == "blackjax_ns_aw":
             # NS-AW: Get metadata from sampler.metadata dict
