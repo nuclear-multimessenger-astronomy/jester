@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 import jax.random
 from jax import flatten_util
 from jax.tree_util import tree_map
@@ -562,8 +563,10 @@ class BlackjaxSMCSampler(BlackjaxSampler):
             self._particles_flat = self._particles_flat[:, :-1]
         self._weights = final_sampler_state.weights
         self.final_state = state
+        # In NumPy: jnp.unique would compile a program of its own in every run
         final_unique_fraction = float(
-            jnp.unique(self._particles_flat, axis=0).shape[0] / self.config.n_particles
+            np.unique(np.asarray(self._particles_flat), axis=0).shape[0]
+            / self.config.n_particles
         )
 
         # Compute final ESS (weights guaranteed non-None after assignment above)
