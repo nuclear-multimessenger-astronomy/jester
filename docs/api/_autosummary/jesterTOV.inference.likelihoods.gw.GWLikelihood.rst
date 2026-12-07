@@ -32,6 +32,7 @@
       ~GWLikelihood.N_masses_evaluation
       ~GWLikelihood.N_masses_batch_size
       ~GWLikelihood.seed
+      ~GWLikelihood.use_float32
       ~GWLikelihood.flow
       ~GWLikelihood.fixed_mass_samples
    
