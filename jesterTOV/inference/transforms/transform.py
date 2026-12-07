@@ -295,6 +295,10 @@ class JesterTransform(NtoMTransform):
             If TOV solver config class is not implemented yet
         """
         if isinstance(config, GRTOVConfig):
+            if config.backend == "kernel":
+                from jesterTOV.tov.gr_kernel import GRTOVKernelSolver
+
+                return GRTOVKernelSolver()
             return GRTOVSolver()
 
         elif isinstance(config, AnisotropyTOVConfig):
