@@ -364,7 +364,8 @@ class BlackJAXSMCRandomWalkSampler(BlackjaxSMCSampler):
             accept = jnp.log(jax.random.uniform(k_accept)) < log_accept
             new_state = RWState(
                 jnp.where(accept, position, state.position),
-                jnp.where(accept, logdensity, state.logdensity),
+                # traced scalar, annotated as float in blackjax
+                jnp.where(accept, logdensity, state.logdensity),  # type: ignore[arg-type]
             )
             info = MixedMoveInfo(
                 acceptance_rate=jnp.exp(jnp.minimum(log_accept, 0.0)),

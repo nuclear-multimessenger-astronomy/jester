@@ -166,6 +166,14 @@ value = array.item()  # type: ignore[union-attr]
 - Available solvers:
   1. **GRTOVSolver** (`tov/gr.py`) - General Relativity
      - Standard TOV equations, no additional parameters
+     - **GRTOVKernelSolver** (`tov/gr_kernel.py`, `tov: {type: gr, backend: kernel}`): the same Dopri5 +
+       diffrax step-size controller as hand-written C++/CUDA (`tov/kernels/tov_core.h`, `tov_cpu.cc`,
+       `tov_gpu.cu`), called through the XLA FFI (`jax.ffi.ffi_call`, `vmap_method="broadcast_all"`, so any
+       nesting of vmaps is one launch). One CUDA block per EOS, one thread per star. Built at first use with
+       `c++`/`nvcc` (`$CXX`, `$CUDACXX`) into `$JESTER_KERNEL_DIR` (default `~/.cache/jesterTOV/kernels/<hash>`).
+       No derivatives: likelihood-only samplers. Families agree with diffrax to integrator noise (same steps for
+       most stars); ~50x faster TOV on a GV100 (5000 EOS x 100 stars: 42 ms vs 2.3 s), compile 1 s vs 12 s.
+       Tests: `tests/test_tov_kernel.py`.
   2. **AnisotropyTOVSolver** (`tov/anisotropy.py`) - Beyond-GR modifications
      - Phenomenological sigma terms (Yagi & Yunes 2013)
      - Multiple correction models: Bowers-Liang, Doneva-Yazadjiev, Herrera-Barreto, Post-Newtonian

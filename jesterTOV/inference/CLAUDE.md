@@ -96,6 +96,14 @@ faster GW likelihood on a GV100 (5000 particles, float32, batch 100).
   evaluates the true likelihood once per proposal and stores it there. Without it, blackjax's tempered SMC evaluates the
   likelihood in the ESS solver, the MCMC init and the reweighting as well (13 instead of 10 calls per step with 10 moves,
   and four copies of the likelihood in the compiled loop). Results are identical either way.
+- SMC-RW independence moves (`independence_probability`, default 0 = old code path, `independence_dof` 5,
+  `independence_scale` 1; `smc/independence.py`, `random_walk.py::_mixed_kernel`): with probability p a move draws
+  from a multivariate Student-t fitted to the particles (in the update fn, as `ind_mean`/`ind_chol` kernel params)
+  in logit coordinates of the uniform-prior box (`_prior_box`, infinite bounds for other priors), with the MH
+  correction log q(x) - log q(x'); otherwise the usual RW step. One likelihood evaluation per move either way.
+  Ported from gw-speed-limit's independence moves. Diagnostics: `refreshed_history` / `mean_refreshed` (fraction
+  of particles that accepted an independence move in a tempering step) and `final_unique_fraction`, stored in the
+  result. Tests: `tests/test_inference/test_smc_independence.py`.
 - blackjax comes from PyPI (>= 1.7.1, needs jax >= 0.9). Its nested-sampling kernel passes one
   key and the whole state to the inner kernel, which picks its own start points
   (`nested_sampling/kernels/acceptance_walk_kernel.py::inner_kernel_wrapper`).
@@ -162,6 +170,7 @@ jesterTOV/inference/
 │       ├── smc/         # Sequential Monte Carlo framework
 │       │   ├── base.py  # BlackjaxSMCSampler
 │       │   ├── random_walk.py  # SMC-RW (production ready)
+│       │   ├── independence.py # Student-t independence proposals for SMC-RW
 │       │   └── persistent_inner_kernel_tuning.py  # update fn gets previous params
 │       └── nested_sampling/
 │           └── ns_aw.py # NS with Acceptance Walk (experimental)

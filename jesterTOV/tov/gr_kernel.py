@@ -41,7 +41,8 @@ class GRTOVKernelSolver(GRTOVSolver):
         M, R, k2, _ = kernels.tov_family(
             self._tables(eos_data), jnp.reshape(pc, (1,)), self.rtol, self.atol
         )
-        return TOVSolution(M=M[0], R=R[0], k2=k2[0])
+        # traced scalars, annotated as float in TOVSolution
+        return TOVSolution(M=M[0], R=R[0], k2=k2[0])  # type: ignore[arg-type]
 
     def construct_family(
         self,

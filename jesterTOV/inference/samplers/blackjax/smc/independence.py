@@ -52,7 +52,7 @@ class BoxLogit(NamedTuple):
         )
 
     def log_abs_dz_dx(self, x: Float[Array, " d"]) -> Float[Array, ""]:
-        """log |dz/dx|, summed over dimensions: the density of a point in x is that in z plus this."""
+        r"""Log of :math:`|dz/dx|`, summed over dimensions: the log density of a point in x is that in z plus this."""
         u = (x - self._lower()) / self._width()
         u = jnp.clip(u, 1e-15, 1.0 - 1e-15)
         per_dim = -(jnp.log(self._width()) + jnp.log(u) + jnp.log1p(-u))

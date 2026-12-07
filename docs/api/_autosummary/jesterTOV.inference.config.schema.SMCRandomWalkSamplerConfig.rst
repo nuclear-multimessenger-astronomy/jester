@@ -60,6 +60,9 @@
       ~SMCRandomWalkSamplerConfig.target_acceptance_rate
       ~SMCRandomWalkSamplerConfig.n_pretune_steps
       ~SMCRandomWalkSamplerConfig.cache_loglikelihood
+      ~SMCRandomWalkSamplerConfig.independence_probability
+      ~SMCRandomWalkSamplerConfig.independence_dof
+      ~SMCRandomWalkSamplerConfig.independence_scale
       ~SMCRandomWalkSamplerConfig.output_dir
       ~SMCRandomWalkSamplerConfig.n_eos_samples
       ~SMCRandomWalkSamplerConfig.log_prob_batch_size
