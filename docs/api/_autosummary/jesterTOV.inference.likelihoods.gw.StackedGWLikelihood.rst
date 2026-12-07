@@ -34,5 +34,6 @@
       ~StackedGWLikelihood.seed
       ~StackedGWLikelihood.standardization_method
       ~StackedGWLikelihood.use_float32
+      ~StackedGWLikelihood.use_batched_flow
    
    

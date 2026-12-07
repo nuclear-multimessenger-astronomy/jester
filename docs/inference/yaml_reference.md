@@ -608,6 +608,7 @@ sampler:
   adaptive_step_size: false      # Adapt step size toward target_acceptance_rate (recommended for high-SNR signals)
   target_acceptance_rate: 0.234  # Target acceptance rate (Roberts-Rosenthal optimal for random-walk Metropolis)
   n_pretune_steps: 20            # Pilot steps to calibrate the initial step size before annealing starts
+  cache_loglikelihood: true      # Carry each particle's log likelihood through the SMC step
 ```
 
 **Field Details:**
@@ -619,6 +620,7 @@ sampler:
 - **`adaptive_step_size`** (`bool`, default: `False`) - Adapt the step size per particle toward `target_acceptance_rate` instead of using a fixed `random_walk_sigma` throughout. Recommended for high-SNR signals (e.g. ET), where the posterior narrows quickly during annealing and a fixed sigma causes the acceptance rate to collapse. Uses BlackJAX's `update_scale_from_acceptance_rate`, the standard Roberts-Rosenthal optimal-scaling update for random-walk Metropolis.
 - **`target_acceptance_rate`** (`float`, default: `0.234`) - Target acceptance rate for adaptive step size. Only used when `adaptive_step_size` is `True`.
 - **`n_pretune_steps`** (`int`, default: `20`) - Number of pilot Metropolis steps run on the initial (prior) particles before annealing starts, to calibrate a good initial step size regardless of the chosen `random_walk_sigma`. Only used when `adaptive_step_size` is `True`; set to `0` to disable and start annealing directly from `random_walk_sigma`.
+- **`cache_loglikelihood`** (`bool`, default: `True`) - Carry each particle's log likelihood through the SMC step, so the likelihood is evaluated once per random-walk move and nowhere else. Without it, the tempering (ESS) solver, the MCMC initialisation and the reweighting each evaluate the likelihood again: three extra evaluations per annealing step and three more copies of the likelihood in the compiled loop. The target distribution and the results are the same either way.
 
 **Output:**
 - Posterior samples with equal weights

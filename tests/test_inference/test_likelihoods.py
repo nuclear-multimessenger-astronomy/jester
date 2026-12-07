@@ -1246,6 +1246,7 @@ class TestCombinedLikelihoodFactory:
                 captured.update(kwargs)
 
         monkeypatch.setattr(factory_module, "GWLikelihood", FakeGWLikelihood)
+        monkeypatch.setattr(factory_module, "StackedGWLikelihood", FakeGWLikelihood)
         config = schema.GWLikelihoodConfig(
             events=[schema.GWEventConfig(name="GW170817")], use_float32=True
         )
@@ -1289,15 +1290,44 @@ class TestCombinedLikelihoodFactory:
 
         assert jnp.allclose(likelihood.evaluate(params), expected, rtol=1e-6)
 
-    def test_create_gw_likelihood_single_event_is_plain_gw_likelihood(self):
-        """A single GW event keeps the plain GWLikelihood (no stacking needed)."""
+    def test_create_gw_likelihood_single_event_uses_batched_flow(self):
+        """A single GW event whose flow supports the batched flow path goes through
+        a one-event StackedGWLikelihood, with the same log-likelihood as GWLikelihood.
+        """
+        from jesterTOV.inference.likelihoods.factory import get_gw_model_dir
+
+        event = schema.GWEventConfig(name="GW170817")
+        config = schema.GWLikelihoodConfig(events=[event], N_masses_evaluation=50)
+        likelihood = factory.create_combined_likelihood([config])
+        assert isinstance(likelihood, StackedGWLikelihood)
+        assert likelihood.use_batched_flow
+        assert likelihood.N_masses_evaluation == 50
+
+        masses_eos = jnp.linspace(0.5, 2.3, 100)
+        lambdas_eos = 3000.0 * (masses_eos / 0.5) ** (-6.0) + 1.0
+        params = {"masses_EOS": masses_eos, "Lambdas_EOS": lambdas_eos}
+        plain = GWLikelihood(
+            event_name=event.name,
+            model_dir=get_gw_model_dir(event),
+            N_masses_evaluation=50,
+        )
+        assert jnp.allclose(
+            likelihood.evaluate(params), plain.evaluate(params), rtol=1e-6
+        )
+
+    def test_create_gw_likelihood_single_event_without_batched_flow(self, monkeypatch):
+        """Without batched-flow support, a single event keeps the plain GWLikelihood."""
+        from jesterTOV.inference.likelihoods import factory as factory_module
+
+        monkeypatch.setattr(
+            factory_module, "supports_batched_log_prob", lambda flow: False
+        )
         config = schema.GWLikelihoodConfig(
             events=[schema.GWEventConfig(name="GW170817")],
             N_masses_evaluation=50,
         )
         likelihood = factory.create_combined_likelihood([config])
         assert isinstance(likelihood, GWLikelihood)
-        assert likelihood.N_masses_evaluation == 50
 
     def test_create_gw_likelihood_falls_back_on_architecture_mismatch(
         self, monkeypatch
