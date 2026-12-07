@@ -86,12 +86,11 @@ class GWLikelihood(LikelihoodBase):
         likelihoods:
           - type: "gw"
             enabled: true
-            parameters:
-              events:
-                - name: "GW170817"
-              N_masses_evaluation: 2000  # Default value
-              N_masses_batch_size: 1000
-              seed: 42
+            events:
+              - name: "GW170817"
+            N_masses_evaluation: 2000  # Default value
+            N_masses_batch_size: 1000
+            seed: 42
     """
 
     event_name: str
@@ -323,13 +322,12 @@ class StackedGWLikelihood(LikelihoodBase):
         likelihoods:
           - type: "gw"
             enabled: true
-            parameters:
-              events:
-                - name: "GW170817"
-                - name: "GW190425"
-              N_masses_evaluation: 2000  # Default value
-              event_batch_size: 1        # Default value
-              use_float32: false         # Default value
+            events:
+              - name: "GW170817"
+              - name: "GW190425"
+            N_masses_evaluation: 2000  # Default value
+            event_batch_size: 1        # Default value
+            use_float32: false         # Default value
     """
 
     event_names: list[str]
