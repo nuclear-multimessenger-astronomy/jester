@@ -33,3 +33,6 @@ uv run run_jester_inference config.yaml
 ```
 
 The mock-data runs are best run on a GPU.
+
+All three configs set `compilation_cache_dir: ../jax_cache`, so compiled programs are stored in `jax_cache/` and
+reused by later runs with the same settings. Delete the directory to start from a cold cache.

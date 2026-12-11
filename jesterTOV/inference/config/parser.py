@@ -70,6 +70,14 @@ def load_config(config_path: Union[str, Path]) -> InferenceConfig:
             spec_file = (config_path.parent / spec_file).resolve()
             config_dict["prior"]["specification_file"] = str(spec_file)
 
+    # The compilation cache directory is also relative to the config file directory
+    cache_dir = config_dict.get("compilation_cache_dir")
+    if cache_dir:
+        cache_path = Path(cache_dir).expanduser()
+        if not cache_path.is_absolute():
+            cache_path = (config_path.parent / cache_path).resolve()
+        config_dict["compilation_cache_dir"] = str(cache_path)
+
     # smc-pp's warm_start_from is also relative to the config file directory
     sampler_dict = config_dict.get("sampler") or {}
     if sampler_dict.get("warm_start_from"):

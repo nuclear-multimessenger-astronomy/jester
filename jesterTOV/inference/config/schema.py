@@ -195,6 +195,12 @@ class InferenceConfig(JesterBaseModel):
         Only validate configuration, don't run inference (default: False)
     debug_nans : bool
         Enable JAX NaN debugging for catching numerical issues (default: False)
+    compilation_cache_dir : str | None
+        Directory for JAX's persistent compilation cache (relative paths are relative to the
+        config file). A later run with the same model and settings then loads the compiled
+        programs instead of compiling them again. Also makes equinox runtime checks (in diffrax
+        and flowjax) return NaN instead of raising, since programs containing those checks are
+        never cached. Default: None (no cache).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -213,6 +219,7 @@ class InferenceConfig(JesterBaseModel):
         default=False,
         description="Enable JAX NaN debugging for catching numerical issues during inference",
     )
+    compilation_cache_dir: str | None = None
 
     @field_validator("likelihoods")
     @classmethod

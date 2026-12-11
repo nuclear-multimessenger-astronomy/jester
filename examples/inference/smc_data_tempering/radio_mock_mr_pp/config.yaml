@@ -5,6 +5,7 @@
 seed: 43
 dry_run: false
 validate_only: false
+compilation_cache_dir: ../jax_cache  # shared by the three examples; reruns skip most compilation
 eos:
   type: metamodel_cse
   ndat_metamodel: 100

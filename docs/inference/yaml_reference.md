@@ -21,6 +21,7 @@ seed: 43              # Random seed for reproducibility
 dry_run: false        # Validate configuration without running inference
 validate_only: false  # Only validate configuration and exit
 debug_nans: false     # Enable JAX NaN debugging for numerical issues
+compilation_cache_dir: null  # e.g. ~/.cache/jester/jax: reuse compiled programs across runs
 ```
 
 **Field Details:**
@@ -29,6 +30,7 @@ debug_nans: false     # Enable JAX NaN debugging for numerical issues
 - **`dry_run`** (`bool`, default: `false`) - Parse and validate configuration without running inference
 - **`validate_only`** (`bool`, default: `false`) - Validate configuration and prior file, then exit
 - **`debug_nans`** (`bool`, default: `false`) - Enable JAX NaN debugging for catching numerical issues during inference
+- **`compilation_cache_dir`** (`str` or `null`, default: `null`) - Directory for JAX's persistent compilation cache (relative paths are relative to the config file, `~` is expanded). The first run writes the compiled programs there; a later run with the same model, settings and shapes (number of particles, likelihoods, EOS grid) loads them instead of compiling again, which saves most of the step-0 time. Also makes equinox runtime checks in diffrax and flowjax return NaN instead of raising, because programs with a raising check are never cached; jester already treats such NaNs as rejected samples. JAX only caches compiles that take longer than 1 s. The cache can be shared between runs and deleted at any time.
 
 ::::
 

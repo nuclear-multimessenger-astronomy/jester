@@ -727,6 +727,15 @@ For debugging NaN issues, uncomment:
 jax.config.update("jax_debug_nans", True)
 ```
 
+Top-level `compilation_cache_dir: <dir>` (resolved relative to the config file in `config/parser.py`)
+calls `enable_compilation_cache` in `run_inference.py` right after the config is loaded. It sets
+`jax_compilation_cache_dir`, calls `compilation_cache.reset_cache()` (so it also works after earlier
+compiles), and sets equinox's `EQX_ON_ERROR` to `nan` by patching `equinox._errors.EQX_ON_ERROR`
+(read at trace time; the env var alone is only read at import). Without the equinox change, every program
+with diffrax/flowjax `eqx.error_if` contains a host callback and is never cached. The TOV kernel's FFI
+call uses a registered target name, so kernel programs are cacheable. Tests:
+`tests/test_inference/test_compilation_cache.py` (the slow one checks a cache hit in a second process).
+
 ### Type Safety with JAX
 
 **Common type ignore patterns** (required due to JAX tracing limitations):

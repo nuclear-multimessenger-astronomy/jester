@@ -623,6 +623,33 @@ def generate_eos_samples(
     logger.info("Derived EOS quantities added to InferenceResult")
 
 
+def enable_compilation_cache(cache_dir: str) -> None:
+    """Turn on JAX's persistent compilation cache in ``cache_dir`` for the rest of the process.
+
+    Works after earlier compiles too: the cache state is reset so that the new directory is used.
+    Also sets equinox's runtime checks (``eqx.error_if``, used by diffrax and flowjax) to return NaN
+    instead of raising, because the host callback behind a raising check keeps every program that
+    contains it out of the cache. jester treats a NaN from a failed TOV solve or flow evaluation as
+    a rejected sample, so this changes no result.
+
+    Parameters
+    ----------
+    cache_dir : str
+        Directory of the cache; created if missing.
+    """
+    import equinox._errors as eqx_errors
+    from jax.experimental.compilation_cache import compilation_cache as cc
+
+    Path(cache_dir).mkdir(parents=True, exist_ok=True)
+    jax.config.update("jax_compilation_cache_dir", cache_dir)
+    cc.reset_cache()
+    os.environ["EQX_ON_ERROR"] = "nan"
+    eqx_errors.EQX_ON_ERROR = "nan"  # type: ignore[attr-defined]  # read at trace time
+    logger.info(
+        f"JAX compilation cache: {cache_dir} (equinox runtime checks give NaN instead of raising)"
+    )
+
+
 def run_eos_reweighting(config_path: str) -> None:
     r"""Run EOS reweighting inference.
 
@@ -744,6 +771,9 @@ def main(config_path: str) -> None:
     if config.debug_nans:
         logger.info("Enabling JAX NaN debugging")
         jax.config.update("jax_debug_nans", True)
+
+    if config.compilation_cache_dir is not None:
+        enable_compilation_cache(config.compilation_cache_dir)
 
     outdir = config.sampler.output_dir
 
