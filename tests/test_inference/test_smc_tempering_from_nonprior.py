@@ -251,3 +251,111 @@ def test_run_tempering_from_nonprior_matches_full_batch_from_prior():
         sampler_b.metadata["logZ"],
         logZ_b_analytic,
     )
+
+
+def _split_cache_setup(seed: int = 0, n_particles: int = 2000):
+    """Toy model of an smc-pp update: particles from p_1 = prior * L1, L2 to be tempered in.
+
+    The update gets the bare prior as ``logprior_fn`` and one ``cache_fn`` that returns
+    ``(log L1, log L2)`` from a single evaluation, as smc-pp does to solve the EOS and TOV
+    once per move. Returns the sampler, the particles, the functions and the analytic answer.
+    """
+    m0, s0 = 0.0, 2.0
+    mu1, sigma1 = 1.0, 1.0
+    mu2, sigma2 = -0.5, 1.5
+    prior = MultivariateGaussianPrior(
+        ["x"], mean=jnp.array([m0]), cov=jnp.array([[s0**2]])
+    )
+    L1 = _GaussianEventLikelihood(mu1, sigma1)
+    L2 = _GaussianEventLikelihood(mu2, sigma2)
+    config = SMCRandomWalkSamplerConfig(
+        n_particles=n_particles, n_mcmc_steps=10, target_ess=0.9, random_walk_sigma=1.0
+    )
+    m1, v1 = _conjugate_update(m0, s0**2, mu1, sigma1)
+    key = jax.random.PRNGKey(seed)
+    key, subkey = jax.random.split(key)
+    particles_p1 = m1 + jnp.sqrt(v1) * jax.random.normal(subkey, (n_particles,))
+
+    sampler = BlackJAXSMCRandomWalkSampler(
+        likelihood=L2,
+        prior=prior,
+        sample_transforms=[],
+        likelihood_transforms=[],
+        config=config,
+        seed=seed,
+    )
+    sampler._create_flatten_unflatten_utilities({"x": particles_p1})
+    logprior_fn = sampler._wrap_dict_fn_for_flat_arrays(prior.log_prob)
+    loglik_fn = sampler._wrap_dict_fn_for_flat_arrays(L2.evaluate)
+
+    def cache_fn(x_flat):
+        params = sampler._unflatten_fn(x_flat)
+        return jnp.stack([L1.evaluate(params), L2.evaluate(params)])
+
+    m_full, v_full = _conjugate_update(m1, v1, mu2, sigma2)
+    logZ_increment = _conjugate_logZ_increment(m1, v1, mu2, sigma2)
+    return dict(
+        key=key,
+        sampler=sampler,
+        particles=particles_p1[:, None],
+        logprior_fn=logprior_fn,
+        loglik_fn=loglik_fn,
+        cache_fn=cache_fn,
+        m_full=m_full,
+        v_full=v_full,
+        logZ_increment=logZ_increment,
+        n_particles=n_particles,
+    )
+
+
+def test_run_tempering_with_split_cache_matches_analytic_posterior():
+    """With cache_fn, the tempered target is prior + cache[0] + lambda * cache[1]. A run that
+    ignored cache[0] would sample prior * L2 instead of prior * L1 * L2."""
+    s = _split_cache_setup()
+    result = s["sampler"]._run_tempering(
+        s["key"],
+        s["particles"],
+        s["logprior_fn"],
+        s["loglik_fn"],
+        cache_fn=s["cache_fn"],
+    )
+    assert result.particles_flat.shape == (s["n_particles"], 1)
+    mc_tol = 6.0 * jnp.sqrt(s["v_full"] / s["n_particles"])
+    assert abs(float(jnp.mean(result.particles_flat)) - s["m_full"]) < mc_tol
+    assert abs(
+        float(jnp.std(result.particles_flat)) - jnp.sqrt(s["v_full"])
+    ) < 0.15 * jnp.sqrt(s["v_full"])
+    assert abs(result.metadata["logZ"] - s["logZ_increment"]) < 0.3
+
+
+def test_rejuvenation_with_split_cache_keeps_posterior():
+    """The final rejuvenation of smc-pp reuses the cached kernel of the last update. It must
+    target prior + cache[0] + cache[1] and return the parameter columns only."""
+    from jesterTOV.inference.samplers.blackjax.smc.rejuvenation import (
+        rejuvenate_particles,
+    )
+
+    s = _split_cache_setup()
+    result = s["sampler"]._run_tempering(
+        s["key"],
+        s["particles"],
+        s["logprior_fn"],
+        s["loglik_fn"],
+        cache_fn=s["cache_fn"],
+    )
+    rejuvenated = rejuvenate_particles(
+        jax.random.PRNGKey(7),
+        result.particles_flat,
+        logposterior_fn=s["logprior_fn"],
+        mcmc_step_fn=result.mcmc_step_fn,
+        mcmc_init_fn=result.mcmc_init_fn,
+        mcmc_parameters=result.final_mcmc_parameters,
+        n_steps=10,
+        cache_fn=s["cache_fn"],
+    )
+    assert rejuvenated.shape == (s["n_particles"], 1)
+    mc_tol = 6.0 * jnp.sqrt(s["v_full"] / s["n_particles"])
+    assert abs(float(jnp.mean(rejuvenated)) - s["m_full"]) < mc_tol
+    assert abs(float(jnp.std(rejuvenated)) - jnp.sqrt(s["v_full"])) < 0.15 * jnp.sqrt(
+        s["v_full"]
+    )

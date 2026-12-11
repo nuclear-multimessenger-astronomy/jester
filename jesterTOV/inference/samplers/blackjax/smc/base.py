@@ -327,6 +327,7 @@ class BlackjaxSMCSampler(BlackjaxSampler):
         logprior_fn: Callable[[Array], float],
         loglikelihood_fn: Callable[[Array], float],
         initial_loglikelihood: Array | None = None,
+        cache_fn: Callable[[Array], Array] | None = None,
     ) -> TemperingResult:
         """Run one adaptive-tempered-SMC anneal (lambda: 0 -> 1) from an
         arbitrary initial particle set and an arbitrary
@@ -359,6 +360,14 @@ class BlackjaxSMCSampler(BlackjaxSampler):
             ``loglikelihood_fn`` at the initial particles, shape (n_particles,). Only used when
             the log likelihood is cached in the particles (``cache_loglikelihood``); computed
             here with ``jax.lax.map`` when not given.
+        cache_fn : Callable[[Array], Array] | None, optional
+            Returns ``(log f, log L)`` for a single flat particle from one evaluation, where
+            ``f`` is a fixed factor of the lambda=0 target. The target is then
+            ``logprior_fn + log f + lambda * log L``, with ``logprior_fn`` the bare prior.
+            smc-pp uses this so the expensive part (EOS and TOV) of ``f`` (the other
+            likelihoods and the events already added) and of ``L`` (the queued events) is
+            computed once per move. With ``cache_loglikelihood`` both values are cached in the
+            particles; otherwise ``log f`` is added to ``logprior_fn``.
 
         Returns
         -------
@@ -374,6 +383,14 @@ class BlackjaxSMCSampler(BlackjaxSampler):
         _raw_logprior_fn, _raw_loglikelihood_fn = logprior_fn, loglikelihood_fn
         logprior_fn = lambda x: jnp.asarray(_raw_logprior_fn(x)).astype(_dtype)  # type: ignore[assignment]  # noqa: E731
         loglikelihood_fn = lambda x: jnp.asarray(_raw_loglikelihood_fn(x)).astype(_dtype)  # type: ignore[assignment]  # noqa: E731
+        bare_logprior_fn = logprior_fn
+        if cache_fn is not None:
+            _raw_cache_fn = cache_fn
+            cache_fn = lambda x: jnp.asarray(_raw_cache_fn(x)).astype(
+                _dtype
+            )  # noqa: E731
+            # The lambda = 0 target, for anything that needs it outside the cache.
+            logprior_fn = lambda x: bare_logprior_fn(x) + cache_fn(x)[0]  # type: ignore[misc, index]  # noqa: E731
 
         # Create posterior for kernels that need it during setup
         logposterior_fn = lambda x: logprior_fn(x) + loglikelihood_fn(x)
@@ -387,15 +404,35 @@ class BlackjaxSMCSampler(BlackjaxSampler):
             and not self.sample_transforms
         )
 
-        # Setup kernel-specific components
+        n_dim = initial_particles_flat.shape[1]
+        split_cache = self._cache_loglikelihood and cache_fn is not None
+
+        # Setup kernel-specific components. With the split cache, the kernel's proposal appends
+        # cache_fn(x_new), i.e. both cached values, instead of log L alone.
         mcmc_step_fn, mcmc_init_fn, init_params, mcmc_parameter_update_fn = (
             self._setup_mcmc_kernel(
-                logprior_fn, loglikelihood_fn, logposterior_fn, initial_particles_flat
+                logprior_fn,
+                cache_fn if split_cache and cache_fn is not None else loglikelihood_fn,
+                logposterior_fn,
+                initial_particles_flat,
             )
         )
 
-        if self._cache_loglikelihood:
-            n_dim = initial_particles_flat.shape[1]
+        if split_cache:
+            initial_cache = jax.lax.map(
+                cache_fn,  # type: ignore[arg-type]
+                initial_particles_flat,
+                batch_size=self.config.log_prob_batch_size,
+            )
+            smc_particles = jnp.concatenate(
+                [initial_particles_flat, jnp.asarray(initial_cache, dtype=_dtype)],
+                axis=1,
+            )
+            smc_logprior_fn = (
+                lambda x: bare_logprior_fn(x[:n_dim]) + x[n_dim]
+            )  # noqa: E731
+            smc_loglikelihood_fn = lambda x: x[n_dim + 1]  # noqa: E731
+        elif self._cache_loglikelihood:
             if initial_loglikelihood is None:
                 initial_loglikelihood = jax.lax.map(
                     loglikelihood_fn,
@@ -638,8 +675,8 @@ class BlackjaxSMCSampler(BlackjaxSampler):
         final_sampler_state = cast(TemperedSMCState, state.sampler_state)
         self._particles_flat = cast(Array, final_sampler_state.particles)
         if self._cache_loglikelihood:
-            # Drop the cached log L column; the result holds the parameters only.
-            self._particles_flat = self._particles_flat[:, :-1]
+            # Drop the cached columns; the result holds the parameters only.
+            self._particles_flat = self._particles_flat[:, :n_dim]
         self._weights = final_sampler_state.weights
         self.final_state = state
         final_mcmc_parameters = state.parameter_override

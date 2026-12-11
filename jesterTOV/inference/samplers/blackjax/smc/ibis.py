@@ -547,6 +547,31 @@ class BlackJAXIBISSampler(BlackjaxSampler):
 
         return flat_fn
 
+    def _make_batch_cache_fn(self, start: int, stop: int) -> Callable[[Array], Array]:
+        """``(log L_background + sum_{j<start} log L_j, sum_{start<=j<stop} log L_j)`` at flat
+        ``theta``, from one transform (one EOS and TOV solve).
+
+        The ``cache_fn`` of :meth:`BlackjaxSMCSampler._run_tempering`: the first value is the
+        fixed part of the batch's lambda=0 target, the second the part tempered in.
+        """
+        absorbed = (
+            self.stacked_gw.subset(self.event_names[:start]) if start > 0 else None
+        )
+        queued = self.stacked_gw.subset(self.event_names[start:stop])
+
+        def flat_fn(x_flat: Array) -> Array:
+            transformed = self._transform_to_likelihood_space(
+                self._unflatten_fn(x_flat)
+            )
+            fixed = self.background.evaluate(transformed)
+            if absorbed is not None:
+                fixed = fixed + absorbed.evaluate(transformed)
+            return jnp.stack(
+                [jnp.asarray(fixed), jnp.asarray(queued.evaluate(transformed))]
+            )
+
+        return flat_fn
+
     def _make_batch_loglikelihood_fn(
         self, start: int, stop: int
     ) -> Callable[[Array], float]:
@@ -789,6 +814,15 @@ class BlackJAXIBISSampler(BlackjaxSampler):
         per_event_logZ_increment_trace: list[float] = []
         cumulative_logZ_history: list[float] = []
         last_batch_result: TemperingResult | None = None
+        last_cache_fn: Callable[[Array], Array] | None = None
+        split_cache = (
+            bool(getattr(self.config.inner, "cache_loglikelihood", False))
+            and not self._inner.sample_transforms
+        )
+        _logprior_dict = self._create_logprior_fn_from_dict()
+
+        def bare_logprior_fn(x_flat: Array) -> float:
+            return _logprior_dict(self._unflatten_fn(x_flat))
 
         while n < n_total_events:
             m_batch, ess_trace, logZ_increment_trace = self._events_in_next_batch(
@@ -810,13 +844,25 @@ class BlackJAXIBISSampler(BlackjaxSampler):
                 f"[{', '.join(self.event_names[n:n_next])}]"
             )
 
-            logprior_fn_batch = self._make_batch_logprior_fn(absorbed_upto=n)
             loglikelihood_fn_batch = self._make_batch_loglikelihood_fn(n, n_next)
+            if split_cache:
+                # One EOS + TOV solve per move gives both the fixed part (background and
+                # absorbed events) and the queued events; the SMC prior is the bare prior.
+                logprior_fn_batch = bare_logprior_fn
+                cache_fn_batch = self._make_batch_cache_fn(n, n_next)
+            else:
+                logprior_fn_batch = self._make_batch_logprior_fn(absorbed_upto=n)
+                cache_fn_batch = None
 
             key, batch_key = jax.random.split(key)
             batch_result = self._inner._run_tempering(
-                batch_key, particles_flat, logprior_fn_batch, loglikelihood_fn_batch
+                batch_key,
+                particles_flat,
+                logprior_fn_batch,
+                loglikelihood_fn_batch,
+                cache_fn=cache_fn_batch,
             )
+            last_cache_fn = cache_fn_batch
             particles_flat = batch_result.particles_flat
             last_batch_result = batch_result
 
@@ -866,7 +912,15 @@ class BlackJAXIBISSampler(BlackjaxSampler):
         # fully-assimilated closed-form posterior (no further loglikelihood
         # needed -- everything is already folded into the logprior closure).
         assert last_batch_result is not None
-        final_logprior_fn = self._make_batch_logprior_fn(absorbed_upto=n_total_events)
+        # With the split cache, the last update's kernel appends (fixed, queued) to each
+        # proposal, so the rejuvenation targets bare prior + both cached values (which at the
+        # end is the full posterior) and has to use the same cache_fn.
+        if split_cache:
+            final_logprior_fn = bare_logprior_fn
+        else:
+            final_logprior_fn = self._make_batch_logprior_fn(
+                absorbed_upto=n_total_events
+            )
         key, rejuv_key = jax.random.split(key)
         particles_flat = rejuvenate_particles(
             rejuv_key,
@@ -876,6 +930,7 @@ class BlackJAXIBISSampler(BlackjaxSampler):
             mcmc_init_fn=last_batch_result.mcmc_init_fn,
             mcmc_parameters=last_batch_result.final_mcmc_parameters,
             n_steps=self.config.n_final_rejuvenation_steps,
+            cache_fn=last_cache_fn,
         )
 
         self._particles_flat = particles_flat

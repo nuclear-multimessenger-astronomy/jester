@@ -39,6 +39,7 @@ from __future__ import annotations
 from typing import Callable
 
 import jax
+import jax.numpy as jnp
 from blackjax.smc.base import update_and_take_last
 from blackjax.smc.from_mcmc import unshared_parameters_and_step_fn
 from jaxtyping import Array, PRNGKeyArray
@@ -54,6 +55,7 @@ def rejuvenate_particles(
     mcmc_init_fn: Callable,
     mcmc_parameters: dict,
     n_steps: int,
+    cache_fn: Callable | None = None,
 ) -> Array:
     """Run ``n_steps`` of ``mcmc_step_fn`` targeting ``logposterior_fn`` on
     each particle independently (vmapped internally), returning the final
@@ -88,6 +90,12 @@ def rejuvenate_particles(
     n_steps
         Number of MCMC steps to run. ``n_steps <= 0`` is a no-op (returns
         ``particles`` unchanged).
+    cache_fn
+        For a kernel that caches values in the particles (the ``cache_fn`` of
+        :meth:`~jesterTOV.inference.samplers.blackjax.smc.base.BlackjaxSMCSampler._run_tempering`):
+        the cached values are computed for ``particles`` and appended, the target becomes
+        ``logposterior_fn`` (then the bare prior) plus the sum of the cached values, and the
+        cached columns are dropped again from the result.
 
     Returns
     -------
@@ -98,16 +106,26 @@ def rejuvenate_particles(
         return particles
 
     n_particles = particles.shape[0]
+    n_dim = particles.shape[1]
+    target_fn = logposterior_fn
+    if cache_fn is not None:
+        cache = jax.lax.map(cache_fn, particles, batch_size=1000)
+        particles = jnp.concatenate(
+            [particles, jnp.asarray(cache, dtype=particles.dtype)], axis=1
+        )
+        target_fn = lambda z: logposterior_fn(z[:n_dim]) + jnp.sum(
+            z[n_dim:]
+        )  # noqa: E731
     unshared_mcmc_parameters, shared_mcmc_step_fn = unshared_parameters_and_step_fn(
         mcmc_parameters, mcmc_step_fn
     )
     mcmc_kernel, _ = update_and_take_last(
         mcmc_init_fn,
-        logposterior_fn,
+        target_fn,
         shared_mcmc_step_fn,
         num_mcmc_steps=n_steps,
         n_particles=n_particles,
     )
     keys = jax.random.split(rng_key, n_particles)
     new_particles, _ = mcmc_kernel(keys, particles, unshared_mcmc_parameters)
-    return new_particles
+    return new_particles[:, :n_dim]
