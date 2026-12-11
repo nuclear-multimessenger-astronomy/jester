@@ -208,12 +208,16 @@ class SMCPartialPosteriorsSamplerConfig(BaseSamplerConfig):
     ----------
     type : Literal["smc-pp"]
         Sampler type identifier.
+    add_events : {"one_by_one", "all_at_once"}
+        How the events are added to the posterior of the other likelihoods.
+        ``one_by_one`` (default) reweights with one event at a time and runs likelihood
+        tempering on the queued events whenever the ESS drops below ``ess_threshold``.
+        ``all_at_once`` adds all events in one likelihood-tempering run.
     ess_threshold : float
         A likelihood-tempering update is run once the ESS of the reweighted particles
         would drop below ``ess_threshold * n_particles`` (default: 0.5). This is not
-        ``inner.target_ess``, which sets the temperature steps within an update. With 0,
-        all events are added in one likelihood-tempering run that starts from the
-        posterior of the background likelihoods.
+        ``inner.target_ess``, which sets the temperature steps within an update. Only used
+        with ``add_events: one_by_one``.
     inner : SMCRandomWalkSamplerConfig
         SMC-RW settings of the initial run on the background likelihoods and of every
         update. ``inner.n_particles`` sets the number of particles.
@@ -229,7 +233,8 @@ class SMCPartialPosteriorsSamplerConfig(BaseSamplerConfig):
     """
 
     type: Literal["smc-pp"] = "smc-pp"
-    ess_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
+    add_events: Literal["one_by_one", "all_at_once"] = "one_by_one"
+    ess_threshold: float = Field(default=0.5, gt=0.0, le=1.0)
     inner: SMCRandomWalkSamplerConfig = Field(
         default_factory=SMCRandomWalkSamplerConfig
     )

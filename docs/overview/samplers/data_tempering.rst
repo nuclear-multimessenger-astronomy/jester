@@ -69,6 +69,7 @@ The settings of the initial SMC-RW run and of every update are given under ``inn
 
    sampler:
      type: smc-pp
+     add_events: one_by_one           # or all_at_once: one tempering run with all events
      ess_threshold: 0.5               # update once the ESS of the reweighted particles drops below 50%
      n_final_rejuvenation_steps: 10   # MCMC steps on the final posterior
      particle_batch_size: 1000        # particles per batch when one event is evaluated
@@ -83,7 +84,8 @@ The settings of the initial SMC-RW run and of every update are given under ``inn
 ``ess_threshold`` (:math:`\tilde{\alpha}`) is not ``inner.target_ess``: the former decides when an update is run,
 the latter sets the temperature steps within an update. A higher ``ess_threshold`` updates more often, which costs
 more time but keeps the particles more diverse.
-With ``ess_threshold: 0``, no event is reweighted: all events are added in one
+``add_events`` chooses how the events are added. The default, ``one_by_one``, is the algorithm
+described above. With ``all_at_once``, no event is reweighted: all events are added in one
 likelihood-tempering run that starts from the posterior of the other likelihoods. This is useful to
 update an existing posterior with a whole catalog at once.
 
@@ -98,7 +100,7 @@ The directory ``examples/inference/smc_data_tempering`` contains three runs with
 constrains the EOS with the masses of two heavy radio pulsars. ``radio_mock_mr`` adds 100 mock mass-radius
 observations of a fiducial EOS and samples the joint posterior with likelihood tempering (``smc-rw``).
 ``radio_mock_mr_pp`` uses the same likelihoods with ``smc-pp``: it starts from the radio posterior and adds all mock
-observations at once (``ess_threshold: 0``), and should agree with ``radio_mock_mr``.
+observations at once (``add_events: all_at_once``), and should agree with ``radio_mock_mr``.
 
 Diagnostics
 -----------

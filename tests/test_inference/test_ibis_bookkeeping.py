@@ -176,35 +176,76 @@ def test_walk_runs_off_end_of_event_list():
     assert len(logZ_increment_trace) == event_matrix.shape[1]
 
 
-def test_zero_threshold_queues_all_events_without_evaluating_them():
-    """ess_threshold = 0 means: add every remaining event in one likelihood-tempering
-    run from the current particles. The event walk must then return all remaining
-    events at once and never evaluate an event likelihood."""
+def _stub_sampler(add_events: str, n_events: int, event_logliks=None):
+    """Minimal stand-in for BlackJAXIBISSampler: only what _events_in_next_batch uses."""
     from types import SimpleNamespace
+
+    def _single_event_fn():
+        if event_logliks is None:
+            raise AssertionError(
+                "no event may be evaluated with add_events='all_at_once'"
+            )
+        return lambda particles, j: event_logliks[:, j]
 
     from jesterTOV.inference.samplers.blackjax.smc.ibis import BlackJAXIBISSampler
 
-    def _fail():
-        raise AssertionError("no event may be evaluated when ess_threshold = 0")
-
     stub = SimpleNamespace(
-        event_names=[f"E{i}" for i in range(7)],
-        _get_single_event_particle_fn=_fail,
+        config=SimpleNamespace(add_events=add_events, ess_threshold=0.5),
+        event_names=[f"E{i}" for i in range(n_events)],
+        _get_single_event_particle_fn=_single_event_fn,
     )
-    particles = np.zeros((10, 3))
-    (
-        m,
-        ess_trace,
-        logZ_increment_trace,
-    ) = BlackJAXIBISSampler._cheap_reweight_walk_incremental(
-        stub, particles, start=2, alpha=0.0  # type: ignore[arg-type]
+    stub._cheap_reweight_walk_incremental = lambda particles, start, alpha: BlackJAXIBISSampler._cheap_reweight_walk_incremental(
+        stub, particles, start, alpha  # type: ignore[arg-type]
     )
-    assert m == 5
-    assert ess_trace == []
-    assert logZ_increment_trace == []
+    return stub
 
 
-def test_config_accepts_zero_ess_threshold():
+def test_all_at_once_queues_all_remaining_events_without_evaluating_them():
+    """add_events='all_at_once': every remaining event goes into one likelihood-tempering
+    run from the current particles, and no event likelihood is evaluated beforehand."""
+    from jesterTOV.inference.samplers.blackjax.smc.ibis import BlackJAXIBISSampler
+
+    stub = _stub_sampler("all_at_once", n_events=7)
+    m, ess_trace, logZ_increment_trace = BlackJAXIBISSampler._events_in_next_batch(
+        stub, np.zeros((10, 3)), start=2  # type: ignore[arg-type]
+    )
+    assert (m, ess_trace, logZ_increment_trace) == (5, [], [])
+
+
+def test_one_by_one_stops_where_the_ess_drops():
+    """add_events='one_by_one' keeps the ESS-threshold walk: a broad event is absorbed,
+    a narrow off-center one triggers the batch (m = 2, both in the batch)."""
+    from jesterTOV.inference.samplers.blackjax.smc.ibis import BlackJAXIBISSampler
+
+    rng = np.random.default_rng(3)
+    particles = rng.normal(0.0, 2.0, size=4000)
+    logliks = np.stack(
+        [
+            -0.5 * (particles - 0.0) ** 2 / 5.0**2,  # broad: ESS stays high
+            -0.5 * (particles - 6.0) ** 2 / 0.3**2,  # narrow and far: ESS collapses
+            -0.5 * (particles - 0.0) ** 2 / 5.0**2,  # never reached
+        ],
+        axis=1,
+    )
+    stub = _stub_sampler("one_by_one", n_events=3, event_logliks=logliks)
+    m, ess_trace, logZ_increment_trace = BlackJAXIBISSampler._events_in_next_batch(
+        stub, particles[:, None], start=0  # type: ignore[arg-type]
+    )
+    assert m == 2
+    assert len(ess_trace) == 2 and ess_trace[0] > 0.5 > ess_trace[1]
+    assert len(logZ_increment_trace) == 1
+
+
+def test_config_add_events_choices():
+    import pytest
+    from pydantic import ValidationError
+
     from jesterTOV.inference.config.schema import SMCPartialPosteriorsSamplerConfig
 
-    assert SMCPartialPosteriorsSamplerConfig(ess_threshold=0.0).ess_threshold == 0.0
+    assert SMCPartialPosteriorsSamplerConfig().add_events == "one_by_one"
+    assert (
+        SMCPartialPosteriorsSamplerConfig(add_events="all_at_once").add_events
+        == "all_at_once"
+    )
+    with pytest.raises(ValidationError):
+        SMCPartialPosteriorsSamplerConfig(add_events="some")  # type: ignore[arg-type]

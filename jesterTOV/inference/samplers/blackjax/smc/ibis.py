@@ -420,6 +420,24 @@ class BlackJAXIBISSampler(BlackjaxSampler):
             self._jitted_single_event_particle_fn = jax.jit(fn)
         return self._jitted_single_event_particle_fn
 
+    def _events_in_next_batch(
+        self,
+        particles_flat: Float[Array, "n_particles n_dim"],
+        start: int,
+    ) -> tuple[int, list[float], list[float]]:
+        """Number of events, counted from ``start``, that the next likelihood-tempering run adds.
+
+        With ``add_events: all_at_once`` these are all remaining events, and no event is
+        evaluated beforehand. With ``one_by_one`` the events are reweighted one at a time until
+        the ESS drops below ``ess_threshold`` (:meth:`_cheap_reweight_walk_incremental`).
+        Returns the same tuple as that method.
+        """
+        if self.config.add_events == "all_at_once":
+            return len(self.event_names) - start, [], []
+        return self._cheap_reweight_walk_incremental(
+            particles_flat, start, self.config.ess_threshold
+        )
+
     def _cheap_reweight_walk_incremental(
         self,
         particles_flat: Float[Array, "n_particles n_dim"],
@@ -460,14 +478,10 @@ class BlackJAXIBISSampler(BlackjaxSampler):
         logZ_increment_trace : list[float]
             Cheap-reweight log-evidence increment for each *accepted* event.
         """
-        n_total_events = len(self.event_names)
-        n_to_check = n_total_events - start
-        if alpha == 0.0:
-            # ess_threshold = 0: no cheap reweighting, all remaining events go into one
-            # likelihood-tempering run from the current particles.
-            return n_to_check, [], []
         single_event_fn = self._get_single_event_particle_fn()
         n_particles = particles_flat.shape[0]
+        n_total_events = len(self.event_names)
+        n_to_check = n_total_events - start
         log_w = np.zeros(n_particles)
         ess_trace: list[float] = []
         logZ_increment_trace: list[float] = []
@@ -777,8 +791,8 @@ class BlackJAXIBISSampler(BlackjaxSampler):
         last_batch_result: TemperingResult | None = None
 
         while n < n_total_events:
-            m_batch, ess_trace, logZ_increment_trace = (
-                self._cheap_reweight_walk_incremental(particles_flat, n, alpha)
+            m_batch, ess_trace, logZ_increment_trace = self._events_in_next_batch(
+                particles_flat, n
             )
             per_event_ess_trace.extend(ess_trace)
             per_event_logZ_increment_trace.extend(logZ_increment_trace)

@@ -645,6 +645,7 @@ sampler:
   n_eos_samples: 10000
   log_prob_batch_size: 1000
 
+  add_events: "one_by_one"         # or "all_at_once": one tempering run with all events
   ess_threshold: 0.5               # update once the ESS of the reweighted particles drops below this fraction
   n_final_rejuvenation_steps: 10   # MCMC steps on the final posterior
   particle_batch_size: 1000        # particles per jax.lax.map batch when one event is evaluated
@@ -658,7 +659,8 @@ sampler:
 
 **Field Details:**
 
-- **`ess_threshold`** (`float`, default: `0.5`) - A likelihood-tempering update is run once the ESS of the reweighted particles would drop below `ess_threshold * n_particles`. Not to be confused with `inner.target_ess`, which sets the temperature steps within an update. With `0`, there is no reweighting: all events are added in one likelihood-tempering run that starts from the posterior of the other likelihoods.
+- **`add_events`** (`"one_by_one"` or `"all_at_once"`, default: `"one_by_one"`) - `one_by_one` reweights with one event at a time and runs likelihood tempering on the queued events whenever the ESS drops below `ess_threshold`. `all_at_once` adds all events in one likelihood-tempering run that starts from the posterior of the other likelihoods.
+- **`ess_threshold`** (`float`, default: `0.5`) - A likelihood-tempering update is run once the ESS of the reweighted particles would drop below `ess_threshold * n_particles`. Not to be confused with `inner.target_ess`, which sets the temperature steps within an update. Only used with `add_events: one_by_one`.
 - **`inner`** (smc-rw settings, default: the `smc-rw` defaults) - All fields of the `smc-rw` sampler except `type`, used for the initial run on the background likelihoods and for every update. `inner.n_particles` sets the number of particles.
 - **`n_final_rejuvenation_steps`** (`int`, default: `10`) - MCMC steps on the final posterior after the last update, to remove the duplicates left by resampling.
 - **`particle_batch_size`** (`int`, default: `1000`) - Batch size of `jax.lax.map` over particles when one event is evaluated for the reweighting.

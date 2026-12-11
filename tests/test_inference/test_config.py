@@ -423,14 +423,14 @@ class TestSMCPartialPosteriorsSamplerConfig:
         assert config.inner.n_particles == 500
         assert config.inner.n_mcmc_steps == 5
 
-    @pytest.mark.parametrize("value", [-0.1, 1.1])
+    @pytest.mark.parametrize("value", [0.0, -0.1, 1.1])
     def test_ess_threshold_out_of_bounds_fails(self, value):
-        """ess_threshold must be in [0, 1] (0 adds all events in one tempering run)."""
+        """ess_threshold must be in (0, 1]."""
         with pytest.raises(ValidationError):
             schema.SMCPartialPosteriorsSamplerConfig(ess_threshold=value)
 
     def test_ess_threshold_upper_bound_included(self):
-        """ess_threshold == 1.0 is valid (ge=0, le=1)."""
+        """ess_threshold == 1.0 is valid (gt=0, le=1)."""
         config = schema.SMCPartialPosteriorsSamplerConfig(ess_threshold=1.0)
         assert config.ess_threshold == 1.0
 

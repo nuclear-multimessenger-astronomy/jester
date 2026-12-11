@@ -9,9 +9,9 @@ These examples show the data-tempering SMC sampler (`type: "smc-pp"`), introduce
   with likelihood tempering (`smc-rw`).
 - **`radio_mock_mr_pp/`** - The same likelihoods with `smc-pp`, starting from the radio posterior. The sampler first
   conditions the prior on radio timing, then adds all 100 mock likelihoods at once in one likelihood-tempering run
-  from those particles (`ess_threshold: 0`). Its posterior should agree with `radio_mock_mr/`. With an
-  `ess_threshold` above 0 (e.g. 0.5), the observations are instead added one at a time and the particles are only
-  moved when the effective sample size drops below the threshold.
+  from those particles (`add_events: all_at_once`). Its posterior should agree with `radio_mock_mr/`. With
+  `add_events: one_by_one`, the observations are instead added one at a time and the particles are only moved when
+  the effective sample size drops below `ess_threshold`.
 
 ## Mock data
 

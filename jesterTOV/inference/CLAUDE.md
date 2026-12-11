@@ -52,6 +52,8 @@ L_sym = UniformPrior(10.0, 200.0, parameter_names=["L_sym"])
   - Flow: SMC-RW on prior x background -> reweight with one event at a time -> when ESS < `ess_threshold`*N,
     run `_run_tempering` (from `smc/base.py`) from the current particles with logprior = prior + background +
     absorbed events (via `subset`) and loglikelihood = queued events -> `rejuvenate_particles` at the end.
+  - `add_events: one_by_one` (default, the flow above) or `all_at_once` (no reweighting: one
+    `_run_tempering` with all events from the background posterior; `_events_in_next_batch` dispatches).
   - `save_intermediate_results` writes `outdir/substep_results/results_batch_NN.h5` after every update.
   - Examples: `examples/inference/smc_data_tempering/` (radio, radio + 100 mock M-R with smc-rw and with smc-pp)
 - `type: "blackjax-ns-aw"` - Nested Sampling with Acceptance Walk (experimental)
@@ -448,7 +450,7 @@ Configuration files use YAML with Pydantic validation. See `examples/inference/*
   - Each likelihood has `enabled` flag and type-specific parameters
 - `sampler`: Sampler configuration (discriminated union by type)
   - SMC-RW: n_particles, n_mcmc_steps, target_ess, random_walk_sigma, adaptive_step_size, etc.
-  - smc-pp: ess_threshold, n_final_rejuvenation_steps, particle_batch_size, save_intermediate_results, inner (SMC-RW settings)
+  - smc-pp: add_events, ess_threshold, n_final_rejuvenation_steps, particle_batch_size, save_intermediate_results, inner (SMC-RW settings)
   - NS-AW: n_live_points, max_samples, etc.
 - `data_paths`: Override default data file locations (optional)
 - `outdir`: Output directory for results (default: "outdir")
