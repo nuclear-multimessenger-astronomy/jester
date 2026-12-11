@@ -16,7 +16,7 @@ This file provides guidance to Claude Code when working with the JESTER reposito
 
 **Documentation Maintenance**: When making changes to source code (adding/removing/renaming classes, functions, or modules), check if API reference documentation needs updating. Module overview pages in `docs/api/` should list all public classes/functions. See `docs/CLAUDE.md` for detailed documentation guidelines. In case a major refactoring is done, changing the layout of the repo, then we have to check the API references automatic docs building is up to date.
 
-**Sphinx warnings are errors**: CI runs `sphinx-build -W --keep-going`, which turns every Sphinx warning into a build failure that blocks merging. After any documentation or docstring change, always verify locally with `uv run sphinx-build -W --keep-going docs docs/_build/html` before committing. Common pitfalls: unexpected indentation in docstrings (e.g. a `:` followed by a more-indented line), inline bracket-wrapped lists in return descriptions, and missing or malformed cross-references.
+**Sphinx warnings are errors**: CI runs `sphinx-build -W --keep-going`, which turns every Sphinx warning into a build failure that blocks merging. After any documentation or docstring change, always verify locally with `uv run sphinx-build -W --keep-going docs docs/_build/html` before committing. Common pitfalls: unexpected indentation in docstrings (e.g. a `:` followed by a more-indented line), inline bracket-wrapped lists in return descriptions, missing or malformed cross-references, and text between vertical bars such as `|dz/dx|` in a docstring, which RST reads as an undefined substitution (write it as `:math:` instead).
 
 **Math Formatting in Docstrings**: All mathematical expressions in docstrings must use Sphinx/reStructuredText formatting for proper rendering in documentation:
 - Use `:math:` role for inline math: `:math:`\Gamma(x)`
@@ -166,6 +166,14 @@ value = array.item()  # type: ignore[union-attr]
 - Available solvers:
   1. **GRTOVSolver** (`tov/gr.py`) - General Relativity
      - Standard TOV equations, no additional parameters
+     - **GRTOVKernelSolver** (`tov/gr_kernel.py`, `tov: {type: gr, backend: kernel}`): the same Dopri5 +
+       diffrax step-size controller as hand-written C++/CUDA (`tov/kernels/tov_core.h`, `tov_cpu.cc`,
+       `tov_gpu.cu`), called through the XLA FFI (`jax.ffi.ffi_call`, `vmap_method="broadcast_all"`, so any
+       nesting of vmaps is one launch). One CUDA block per EOS, one thread per star. Built at first use with
+       `c++`/`nvcc` (`$CXX`, `$CUDACXX`) into `$JESTER_KERNEL_DIR` (default `~/.cache/jesterTOV/kernels/<hash>`).
+       No derivatives: likelihood-only samplers. Families agree with diffrax to integrator noise (same steps for
+       most stars); ~50x faster TOV on a GV100 (5000 EOS x 100 stars: 42 ms vs 2.3 s), compile 1 s vs 12 s.
+       Tests: `tests/test_tov_kernel.py`.
   2. **AnisotropyTOVSolver** (`tov/anisotropy.py`) - Beyond-GR modifications
      - Phenomenological sigma terms (Yagi & Yunes 2013)
      - Multiple correction models: Bowers-Liang, Doneva-Yazadjiev, Herrera-Barreto, Post-Newtonian

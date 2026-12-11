@@ -125,6 +125,17 @@ class SMCRandomWalkSamplerConfig(BaseSamplerConfig):
         solver, the MCMC initialisation and the reweighting each evaluate it again, which costs
         three extra evaluations per tempering step and three more copies of the likelihood in the
         compiled loop. The tempered target is the same either way.
+    independence_probability : float
+        Probability that an MCMC move is an independence move rather than a random-walk move
+        (default: 0.0, random walk only). An independence move proposes a fresh point from a
+        multivariate Student-t fitted to the particles in logit coordinates of the prior box
+        (see ``jesterTOV.inference.samplers.blackjax.smc.independence``) and accepts it by
+        Metropolis-Hastings. Accepted independence moves make resampled duplicates independent
+        again, which random-walk moves with a small ``random_walk_sigma`` hardly do.
+    independence_dof : float
+        Degrees of freedom of the Student-t proposal (default: 5.0, must be > 2).
+    independence_scale : float
+        Scale of the proposal relative to the covariance of the particles (default: 1.0).
     """
 
     type: Literal["smc-rw"] = "smc-rw"
@@ -136,6 +147,23 @@ class SMCRandomWalkSamplerConfig(BaseSamplerConfig):
     target_acceptance_rate: float = 0.234
     n_pretune_steps: int = 20
     cache_loglikelihood: bool = True
+    independence_probability: float = 0.0
+    independence_dof: float = 5.0
+    independence_scale: float = 1.0
+
+    @field_validator("independence_probability")
+    @classmethod
+    def _validate_probability(cls, v: float) -> float:
+        if v < 0 or v > 1:
+            raise ValueError(f"Value must be in [0, 1], got: {v}")
+        return v
+
+    @field_validator("independence_dof")
+    @classmethod
+    def _validate_dof(cls, v: float) -> float:
+        if v <= 2:
+            raise ValueError(f"Degrees of freedom must be > 2, got: {v}")
+        return v
 
     @field_validator("n_particles", "n_mcmc_steps")
     @classmethod

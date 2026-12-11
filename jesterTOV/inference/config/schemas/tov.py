@@ -54,6 +54,14 @@ class GRTOVConfig(BaseTOVConfig):
     """
 
     type: Literal["gr"] = "gr"  # type: ignore[override]  # Literal["gr"] ⊂ str
+    backend: Literal["diffrax", "kernel"] = Field(
+        default="diffrax",
+        description=(
+            "How the TOV equations are integrated: 'diffrax' (JAX, differentiable) or 'kernel' "
+            "(the compiled C++/CUDA kernel of jesterTOV.tov.kernels, built at first use; same "
+            "algorithm, no derivatives, much faster on a GPU)"
+        ),
+    )
 
 
 class AnisotropyTOVConfig(BaseTOVConfig):

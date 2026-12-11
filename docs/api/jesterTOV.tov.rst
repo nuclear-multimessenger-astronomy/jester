@@ -14,5 +14,7 @@ Submodules
    jesterTOV.tov.data_classes
    jesterTOV.tov.base
    jesterTOV.tov.gr
+   jesterTOV.tov.gr_kernel
+   jesterTOV.tov.kernels
    jesterTOV.tov.anisotropy
    jesterTOV.tov.scalar_tensor

@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 import jax.random
 from jax import flatten_util
 from jax.tree_util import tree_map
@@ -386,7 +387,7 @@ class BlackjaxSMCSampler(BlackjaxSampler):
             )
 
         # Define loop conditions with proper type hints
-        # Carry is: (StateWithParameterOverride, key, step_count, tempering_param_history, ess_history, acceptance_history, log_evidence, log_evidence_history)
+        # Carry is: (StateWithParameterOverride, key, step_count, tempering_param_history, ess_history, acceptance_history, log_evidence, log_evidence_history, refreshed_history)
         def cond_fn(
             carry: tuple[
                 StateWithParameterOverride,
@@ -397,9 +398,10 @@ class BlackjaxSMCSampler(BlackjaxSampler):
                 Array,
                 float,
                 Array,
+                Array,
             ]
         ) -> bool:
-            state, _, _, _, _, _, _, _ = carry
+            state = carry[0]
             # Cast to proper type for type checker (runtime type is correct)
             sampler_state = cast(TemperedSMCState, state.sampler_state)
             # Type checker sees this as potentially returning Array, but at runtime
@@ -416,6 +418,7 @@ class BlackjaxSMCSampler(BlackjaxSampler):
                 Array,
                 float,
                 Array,
+                Array,
             ]
         ):
 
@@ -428,6 +431,7 @@ class BlackjaxSMCSampler(BlackjaxSampler):
                 acceptance_history,
                 log_evidence,
                 log_evidence_history,
+                refreshed_history,
             ) = carry
             key, subkey = jax.random.split(key, 2)
             state, info = smc_alg.step(subkey, state)
@@ -448,6 +452,14 @@ class BlackjaxSMCSampler(BlackjaxSampler):
             # Extract acceptance rate
             # Note: update_info is kernel-specific NamedTuple, not fully typed in blackjax
             acceptance_rate = info.update_info.acceptance_rate.mean()  # type: ignore[attr-defined]
+            # Fraction of particles that accepted an independence move in this step (fresh draws);
+            # zero for kernels without independence moves.
+            refreshed = getattr(info.update_info, "refreshed", None)
+            refreshed_rate = (
+                jnp.mean(jnp.any(refreshed.reshape(refreshed.shape[0], -1), axis=1))
+                if refreshed is not None
+                else jnp.zeros(())
+            )
 
             # Update histories
             tempering_param_history = tempering_param_history.at[step_count].set(
@@ -455,6 +467,7 @@ class BlackjaxSMCSampler(BlackjaxSampler):
             )
             ess_history = ess_history.at[step_count].set(ess_value)
             acceptance_history = acceptance_history.at[step_count].set(acceptance_rate)
+            refreshed_history = refreshed_history.at[step_count].set(refreshed_rate)
             log_evidence_history = log_evidence_history.at[step_count].set(log_evidence)
 
             return (
@@ -466,6 +479,7 @@ class BlackjaxSMCSampler(BlackjaxSampler):
                 acceptance_history,
                 log_evidence,
                 log_evidence_history,
+                refreshed_history,
             )
 
         # Run SMC with JAX while_loop
@@ -485,6 +499,7 @@ class BlackjaxSMCSampler(BlackjaxSampler):
         ess_history = jnp.zeros(max_steps)
         acceptance_history = jnp.zeros(max_steps)
         log_evidence_history = jnp.zeros(max_steps)
+        refreshed_history = jnp.zeros(max_steps)
         log_evidence = 0.0  # Initialize log evidence accumulator
 
         init_carry = (
@@ -496,6 +511,7 @@ class BlackjaxSMCSampler(BlackjaxSampler):
             acceptance_history,
             log_evidence,
             log_evidence_history,
+            refreshed_history,
         )
 
         logger.info("Running SMC loop (this may take several minutes)...")
@@ -531,6 +547,7 @@ class BlackjaxSMCSampler(BlackjaxSampler):
             acceptance_history,
             log_evidence,
             log_evidence_history,
+            refreshed_history,
         ) = carry
 
         loop_end_time = time.time()
@@ -546,6 +563,11 @@ class BlackjaxSMCSampler(BlackjaxSampler):
             self._particles_flat = self._particles_flat[:, :-1]
         self._weights = final_sampler_state.weights
         self.final_state = state
+        # In NumPy: jnp.unique would compile a program of its own in every run
+        final_unique_fraction = float(
+            np.unique(np.asarray(self._particles_flat), axis=0).shape[0]
+            / self.config.n_particles
+        )
 
         # Compute final ESS (weights guaranteed non-None after assignment above)
         assert self._weights is not None
@@ -586,6 +608,9 @@ class BlackjaxSMCSampler(BlackjaxSampler):
             "ess_history": ess_history[:steps].tolist(),
             "acceptance_history": acceptance_history[:steps].tolist(),
             "log_evidence_history": log_evidence_history[:steps].tolist(),
+            "refreshed_history": refreshed_history[:steps].tolist(),
+            "mean_refreshed": float(jnp.mean(refreshed_history[:steps])),
+            "final_unique_fraction": final_unique_fraction,
         }
 
     def plot_diagnostics(
