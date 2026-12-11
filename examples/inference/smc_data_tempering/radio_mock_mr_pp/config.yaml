@@ -1,7 +1,7 @@
-# Same likelihoods as ../radio_mock_mr, but the run starts from the radio-timing posterior: smc-pp first
-# runs SMC-RW on the prior times the radio likelihood (all likelihoods except the mock_mr block), and then
-# adds all 100 mock mass-radius likelihoods at once in one likelihood-tempering run from those particles
-# (add_events: all_at_once). The result should agree with ../radio_mock_mr.
+# Same likelihoods as ../radio_mock_mr, but starting from the posterior of ../radio: smc-pp resamples its
+# particles from ../radio/outdir/results.h5 (run ../radio first) and adds all 100 mock mass-radius likelihoods
+# at once in one likelihood-tempering run (add_events: all_at_once). The result should agree with
+# ../radio_mock_mr; the run time is that of adding the mock observations only.
 seed: 43
 dry_run: false
 validate_only: false
@@ -37,6 +37,7 @@ likelihoods:
   seed: 42
 sampler:
   type: smc-pp
+  warm_start_from: ../radio/outdir/results.h5
   add_events: all_at_once  # or one_by_one: reweight one event at a time, temper when ESS < ess_threshold
   n_final_rejuvenation_steps: 10
   save_intermediate_results: false

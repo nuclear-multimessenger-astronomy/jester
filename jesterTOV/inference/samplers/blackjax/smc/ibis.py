@@ -28,6 +28,7 @@ The inner kernel is the SMC random walk. An event source must provide
 from __future__ import annotations
 
 import time
+import json
 from pathlib import Path
 from typing import Any, Callable
 
@@ -35,6 +36,7 @@ import jax
 import jax.numpy as jnp
 import matplotlib.pyplot as plt
 import numpy as np
+from blackjax.smc.resampling import systematic
 from jaxtyping import Array, Float, PRNGKeyArray
 
 from jesterTOV.inference.base import (
@@ -271,6 +273,88 @@ def _cheap_reweight_walk(
     return n_remaining, log_w, ess_trace, logZ_increment_trace
 
 
+def _event_config_type(event_likelihood: "EventLikelihood") -> str:
+    """The ``likelihoods[].type`` of the config block that builds ``event_likelihood``."""
+    return (
+        "mock_mr"
+        if isinstance(event_likelihood, StackedMockMassRadiusLikelihood)
+        else "gw"
+    )
+
+
+def warm_start_particles(
+    posterior: dict[str, Any],
+    parameter_names: list[str],
+    n_particles: int,
+    key: PRNGKeyArray,
+) -> dict[str, Array]:
+    """Draw ``n_particles`` equally weighted particles from a stored posterior.
+
+    Uses the full arrays (``<name>_full``) when the stored posterior was thinned to
+    ``n_eos_samples``, and the stored ``weights`` (e.g. of nested sampling) when present.
+    Rows are drawn by systematic resampling, so the parameters of a particle stay together.
+    """
+    missing = [name for name in parameter_names if name not in posterior]
+    if missing:
+        raise ValueError(f"warm_start_from posterior is missing parameter(s) {missing}")
+    full = {
+        name: np.asarray(posterior.get(f"{name}_full", posterior[name]))
+        for name in parameter_names
+    }
+    n_source = len(full[parameter_names[0]])
+    weights = posterior.get("weights_full", posterior.get("weights"))
+    if weights is None or len(weights) != n_source:
+        weights = np.ones(n_source)
+    weights = np.asarray(weights, dtype=float)
+    idx = systematic(key, jnp.asarray(weights / weights.sum()), n_particles)
+    return {name: jnp.asarray(values)[idx] for name, values in full.items()}
+
+
+def check_warm_start_config(
+    prev_config: dict[str, Any], current_config: dict[str, Any], event_type: str
+) -> None:
+    """Check that a previous run can be the starting point of this smc-pp run.
+
+    The previous run must not contain the event likelihood (``event_type``), and its other
+    enabled likelihoods and its EOS must equal this run's; otherwise the posterior and the
+    evidence would not be those of the other likelihoods. A different TOV block (e.g. the
+    kernel backend instead of diffrax) only gives a warning.
+    """
+
+    def enabled(config: dict[str, Any]) -> list[dict[str, Any]]:
+        return [lk for lk in config.get("likelihoods", []) if lk.get("enabled", True)]
+
+    if any(lk["type"] == event_type for lk in enabled(prev_config)):
+        raise ValueError(
+            f"warm_start_from: the previous run already contains a {event_type!r} likelihood; "
+            "it must be a run on the other likelihoods only."
+        )
+
+    def background(config: dict[str, Any]) -> list[str]:
+        return sorted(
+            json.dumps(lk, sort_keys=True, default=str)
+            for lk in enabled(config)
+            if lk["type"] != event_type
+        )
+
+    if background(prev_config) != background(current_config):
+        raise ValueError(
+            "warm_start_from: the other likelihoods of the previous run differ from this run's.\n"
+            f"Previous: {background(prev_config)}\nCurrent: {background(current_config)}"
+        )
+    if prev_config.get("eos") != current_config.get("eos"):
+        raise ValueError(
+            "warm_start_from: the eos block of the previous run differs from this run's.\n"
+            f"Previous: {prev_config.get('eos')}\nCurrent: {current_config.get('eos')}"
+        )
+    if prev_config.get("tov") != current_config.get("tov"):
+        logger.warning(
+            "warm_start_from: the tov block of the previous run differs from this run's "
+            f"({prev_config.get('tov')} vs {current_config.get('tov')}). Fine for a different "
+            "backend of the same solver; check otherwise."
+        )
+
+
 class BlackJAXIBISSampler(BlackjaxSampler):
     """IBIS (Chopin 2002) hybridized with likelihood tempering: assimilate
     events one at a time via cheap importance reweighting, falling back to a
@@ -419,6 +503,45 @@ class BlackJAXIBISSampler(BlackjaxSampler):
 
             self._jitted_single_event_particle_fn = jax.jit(fn)
         return self._jitted_single_event_particle_fn
+
+    def _load_warm_start(self, key: PRNGKeyArray) -> tuple[Array, float]:
+        """Particles and logZ from the posterior of ``config.warm_start_from``.
+
+        Replaces the initial SMC run on the background likelihoods. Sets up the inner
+        sampler's flatten utilities, which that run would otherwise have created.
+        """
+        from jesterTOV.inference.result import InferenceResult
+
+        path = self.config.warm_start_from
+        assert path is not None
+        if self._inner.sample_transforms:
+            raise ValueError("warm_start_from does not support sample transforms")
+        logger.info(f"smc-pp: starting from the posterior in {path}")
+        previous = InferenceResult.load(path)
+        if self._intermediate_save_config is not None:
+            check_warm_start_config(
+                previous.config_dict,
+                self._intermediate_save_config.model_dump(),
+                _event_config_type(self.stacked_gw),
+            )
+        else:
+            logger.warning(
+                "warm_start_from: no run config given (configure_intermediate_saving), so "
+                "the likelihoods of the previous run are not checked against this run's."
+            )
+        n_particles = self.config.inner.n_particles
+        position = warm_start_particles(
+            previous.posterior, list(self.prior.parameter_names), n_particles, key
+        )
+        self._inner._create_flatten_unflatten_utilities(position)
+        assert self._inner._flatten_fn is not None
+        particles_flat = jax.vmap(self._inner._flatten_fn)(position)
+        logZ = float(previous.metadata.get("logZ", 0.0))
+        logger.info(
+            f"smc-pp: {n_particles} particles resampled from the previous posterior, "
+            f"previous logZ = {logZ:.3f}"
+        )
+        return particles_flat, logZ
 
     def _events_in_next_batch(
         self,
@@ -796,12 +919,15 @@ class BlackJAXIBISSampler(BlackjaxSampler):
         # anneal (prior -> prior*background), so no bespoke code is needed
         # for "folding in" the always-on likelihood.
         key, subkey = jax.random.split(key)
-        self._inner.sample(subkey)
-        particles_flat = self._inner._particles_flat
-        assert particles_flat is not None
+        if self.config.warm_start_from is not None:
+            particles_flat, logZ_cumulative = self._load_warm_start(subkey)
+        else:
+            self._inner.sample(subkey)
+            assert self._inner._particles_flat is not None
+            particles_flat = self._inner._particles_flat
+            logZ_cumulative = float(self._inner.metadata["logZ"])
         self._unflatten_fn = self._inner._unflatten_fn
         self._flatten_fn = self._inner._flatten_fn
-        logZ_cumulative = float(self._inner.metadata["logZ"])
 
         n = 0
         n_total_events = len(self.event_names)

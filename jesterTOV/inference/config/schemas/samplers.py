@@ -213,6 +213,12 @@ class SMCPartialPosteriorsSamplerConfig(BaseSamplerConfig):
         ``one_by_one`` (default) reweights with one event at a time and runs likelihood
         tempering on the queued events whenever the ESS drops below ``ess_threshold``.
         ``all_at_once`` adds all events in one likelihood-tempering run.
+    warm_start_from : str | None
+        Path to the ``results.h5`` of a previous run on the other likelihoods (relative paths
+        are relative to the config file). The particles are then resampled from that
+        posterior instead of running SMC on the other likelihoods first, and the evidence
+        starts from that run's logZ. That run must not contain the event likelihood, and its
+        other likelihoods and EOS must be the same as here. Default: None.
     ess_threshold : float
         A likelihood-tempering update is run once the ESS of the reweighted particles
         would drop below ``ess_threshold * n_particles`` (default: 0.5). This is not
@@ -234,6 +240,7 @@ class SMCPartialPosteriorsSamplerConfig(BaseSamplerConfig):
 
     type: Literal["smc-pp"] = "smc-pp"
     add_events: Literal["one_by_one", "all_at_once"] = "one_by_one"
+    warm_start_from: str | None = None
     ess_threshold: float = Field(default=0.5, gt=0.0, le=1.0)
     inner: SMCRandomWalkSamplerConfig = Field(
         default_factory=SMCRandomWalkSamplerConfig

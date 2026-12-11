@@ -53,6 +53,7 @@
       ~SMCPartialPosteriorsSamplerConfig.model_fields_set
       ~SMCPartialPosteriorsSamplerConfig.type
       ~SMCPartialPosteriorsSamplerConfig.add_events
+      ~SMCPartialPosteriorsSamplerConfig.warm_start_from
       ~SMCPartialPosteriorsSamplerConfig.ess_threshold
       ~SMCPartialPosteriorsSamplerConfig.inner
       ~SMCPartialPosteriorsSamplerConfig.n_final_rejuvenation_steps

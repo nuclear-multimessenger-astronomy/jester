@@ -70,6 +70,15 @@ def load_config(config_path: Union[str, Path]) -> InferenceConfig:
             spec_file = (config_path.parent / spec_file).resolve()
             config_dict["prior"]["specification_file"] = str(spec_file)
 
+    # smc-pp's warm_start_from is also relative to the config file directory
+    sampler_dict = config_dict.get("sampler") or {}
+    if sampler_dict.get("warm_start_from"):
+        warm_start = Path(sampler_dict["warm_start_from"])
+        if not warm_start.is_absolute():
+            sampler_dict["warm_start_from"] = str(
+                (config_path.parent / warm_start).resolve()
+            )
+
     try:
         config = InferenceConfig(**config_dict)
         logger.debug("Configuration validation successful")

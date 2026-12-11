@@ -70,6 +70,7 @@ The settings of the initial SMC-RW run and of every update are given under ``inn
    sampler:
      type: smc-pp
      add_events: one_by_one           # or all_at_once: one tempering run with all events
+     warm_start_from: null            # or the results.h5 of a run on the other likelihoods
      ess_threshold: 0.5               # update once the ESS of the reweighted particles drops below 50%
      n_final_rejuvenation_steps: 10   # MCMC steps on the final posterior
      particle_batch_size: 1000        # particles per batch when one event is evaluated
@@ -89,6 +90,12 @@ described above. With ``all_at_once``, no event is reweighted: all events are ad
 likelihood-tempering run that starts from the posterior of the other likelihoods. This is useful to
 update an existing posterior with a whole catalog at once.
 
+With ``warm_start_from: <path>/results.h5``, the first SMC run on the other likelihoods is skipped: the particles
+are resampled from the posterior of a previous run and the evidence starts from that run's log evidence. The
+previous run can come from any sampler, but it must not contain the event likelihood, and its other likelihoods and
+its EOS settings must be the same as in the current run; ``smc-pp`` checks this and stops otherwise. Relative paths
+are relative to the config file.
+
 With ``save_intermediate_results: true`` (the default), the posterior after every update is saved as a full result
 file, ``outdir/substep_results/results_batch_<NN>.h5``, which can be postprocessed like the final ``results.h5``.
 These files show how the posterior changes as events are added, but a run cannot be resumed from them.
@@ -100,7 +107,7 @@ The directory ``examples/inference/smc_data_tempering`` contains three runs with
 constrains the EOS with the masses of two heavy radio pulsars. ``radio_mock_mr`` adds 100 mock mass-radius
 observations of a fiducial EOS and samples the joint posterior with likelihood tempering (``smc-rw``).
 ``radio_mock_mr_pp`` uses the same likelihoods with ``smc-pp``: it starts from the radio posterior and adds all mock
-observations at once (``add_events: all_at_once``), and should agree with ``radio_mock_mr``.
+observations at once (``warm_start_from`` and ``add_events: all_at_once``), and should agree with ``radio_mock_mr``.
 
 Diagnostics
 -----------
