@@ -174,3 +174,37 @@ def test_walk_runs_off_end_of_event_list():
     assert m == event_matrix.shape[1]
     assert len(ess_trace) == event_matrix.shape[1]
     assert len(logZ_increment_trace) == event_matrix.shape[1]
+
+
+def test_zero_threshold_queues_all_events_without_evaluating_them():
+    """ess_threshold = 0 means: add every remaining event in one likelihood-tempering
+    run from the current particles. The event walk must then return all remaining
+    events at once and never evaluate an event likelihood."""
+    from types import SimpleNamespace
+
+    from jesterTOV.inference.samplers.blackjax.smc.ibis import BlackJAXIBISSampler
+
+    def _fail():
+        raise AssertionError("no event may be evaluated when ess_threshold = 0")
+
+    stub = SimpleNamespace(
+        event_names=[f"E{i}" for i in range(7)],
+        _get_single_event_particle_fn=_fail,
+    )
+    particles = np.zeros((10, 3))
+    (
+        m,
+        ess_trace,
+        logZ_increment_trace,
+    ) = BlackJAXIBISSampler._cheap_reweight_walk_incremental(
+        stub, particles, start=2, alpha=0.0  # type: ignore[arg-type]
+    )
+    assert m == 5
+    assert ess_trace == []
+    assert logZ_increment_trace == []
+
+
+def test_config_accepts_zero_ess_threshold():
+    from jesterTOV.inference.config.schema import SMCPartialPosteriorsSamplerConfig
+
+    assert SMCPartialPosteriorsSamplerConfig(ess_threshold=0.0).ess_threshold == 0.0

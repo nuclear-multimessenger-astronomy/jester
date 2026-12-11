@@ -7,10 +7,11 @@ These examples show the data-tempering SMC sampler (`type: "smc-pp"`), introduce
 - **`radio/`** - The masses of PSR J1614-2230 and PSR J0740+6620 (`smc-rw`).
 - **`radio_mock_mr/`** - Radio timing plus 100 mock mass-radius observations of a fiducial EOS, sampled jointly
   with likelihood tempering (`smc-rw`).
-- **`radio_mock_mr_pp/`** - The same likelihoods with data tempering (`smc-pp`). The sampler first conditions the
-  prior on radio timing, then adds the 100 mock observations one at a time and only moves the particles when a batch
-  of observations would drop the effective sample size below `ess_threshold`. Its posterior should agree with
-  `radio_mock_mr/`. The posterior after every update is saved in `outdir/substep_results/`.
+- **`radio_mock_mr_pp/`** - The same likelihoods with `smc-pp`, starting from the radio posterior. The sampler first
+  conditions the prior on radio timing, then adds all 100 mock likelihoods at once in one likelihood-tempering run
+  from those particles (`ess_threshold: 0`). Its posterior should agree with `radio_mock_mr/`. With an
+  `ess_threshold` above 0 (e.g. 0.5), the observations are instead added one at a time and the particles are only
+  moved when the effective sample size drops below the threshold.
 
 ## Mock data
 

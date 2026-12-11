@@ -83,6 +83,9 @@ The settings of the initial SMC-RW run and of every update are given under ``inn
 ``ess_threshold`` (:math:`\tilde{\alpha}`) is not ``inner.target_ess``: the former decides when an update is run,
 the latter sets the temperature steps within an update. A higher ``ess_threshold`` updates more often, which costs
 more time but keeps the particles more diverse.
+With ``ess_threshold: 0``, no event is reweighted: all events are added in one
+likelihood-tempering run that starts from the posterior of the other likelihoods. This is useful to
+update an existing posterior with a whole catalog at once.
 
 With ``save_intermediate_results: true`` (the default), the posterior after every update is saved as a full result
 file, ``outdir/substep_results/results_batch_<NN>.h5``, which can be postprocessed like the final ``results.h5``.
@@ -94,8 +97,8 @@ Examples
 The directory ``examples/inference/smc_data_tempering`` contains three runs with the metamodel + CSE EOS. ``radio``
 constrains the EOS with the masses of two heavy radio pulsars. ``radio_mock_mr`` adds 100 mock mass-radius
 observations of a fiducial EOS and samples the joint posterior with likelihood tempering (``smc-rw``).
-``radio_mock_mr_pp`` uses the same likelihoods with ``smc-pp``: it starts from the radio posterior and adds the mock
-observations one at a time, and should agree with ``radio_mock_mr``.
+``radio_mock_mr_pp`` uses the same likelihoods with ``smc-pp``: it starts from the radio posterior and adds all mock
+observations at once (``ess_threshold: 0``), and should agree with ``radio_mock_mr``.
 
 Diagnostics
 -----------

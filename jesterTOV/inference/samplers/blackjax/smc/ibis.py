@@ -460,10 +460,14 @@ class BlackJAXIBISSampler(BlackjaxSampler):
         logZ_increment_trace : list[float]
             Cheap-reweight log-evidence increment for each *accepted* event.
         """
-        single_event_fn = self._get_single_event_particle_fn()
-        n_particles = particles_flat.shape[0]
         n_total_events = len(self.event_names)
         n_to_check = n_total_events - start
+        if alpha == 0.0:
+            # ess_threshold = 0: no cheap reweighting, all remaining events go into one
+            # likelihood-tempering run from the current particles.
+            return n_to_check, [], []
+        single_event_fn = self._get_single_event_particle_fn()
+        n_particles = particles_flat.shape[0]
         log_w = np.zeros(n_particles)
         ess_trace: list[float] = []
         logZ_increment_trace: list[float] = []

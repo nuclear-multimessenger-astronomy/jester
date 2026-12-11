@@ -1,6 +1,7 @@
-# Same likelihoods as ../radio_mock_mr, sampled with data tempering (smc-pp): SMC-RW first conditions
-# the prior on the radio timing likelihood (all likelihoods except the mock_mr block), then the 100
-# mock mass-radius observations are added one at a time, in the order of the JSON file.
+# Same likelihoods as ../radio_mock_mr, but the run starts from the radio-timing posterior: smc-pp first
+# runs SMC-RW on the prior times the radio likelihood (all likelihoods except the mock_mr block), and then
+# adds all 100 mock mass-radius likelihoods at once in one likelihood-tempering run from those particles
+# (ess_threshold: 0). The result should agree with ../radio_mock_mr.
 seed: 43
 dry_run: false
 validate_only: false
@@ -36,9 +37,9 @@ likelihoods:
   seed: 42
 sampler:
   type: smc-pp
-  ess_threshold: 0.5
+  ess_threshold: 0.0  # 0: add all events in one tempering run, no one-by-one reweighting
   n_final_rejuvenation_steps: 10
-  save_intermediate_results: true
+  save_intermediate_results: false
   inner:
     n_particles: 5000
     n_mcmc_steps: 10

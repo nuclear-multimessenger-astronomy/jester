@@ -211,7 +211,9 @@ class SMCPartialPosteriorsSamplerConfig(BaseSamplerConfig):
     ess_threshold : float
         A likelihood-tempering update is run once the ESS of the reweighted particles
         would drop below ``ess_threshold * n_particles`` (default: 0.5). This is not
-        ``inner.target_ess``, which sets the temperature steps within an update.
+        ``inner.target_ess``, which sets the temperature steps within an update. With 0,
+        all events are added in one likelihood-tempering run that starts from the
+        posterior of the background likelihoods.
     inner : SMCRandomWalkSamplerConfig
         SMC-RW settings of the initial run on the background likelihoods and of every
         update. ``inner.n_particles`` sets the number of particles.
@@ -227,7 +229,7 @@ class SMCPartialPosteriorsSamplerConfig(BaseSamplerConfig):
     """
 
     type: Literal["smc-pp"] = "smc-pp"
-    ess_threshold: float = Field(default=0.5, gt=0.0, le=1.0)
+    ess_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
     inner: SMCRandomWalkSamplerConfig = Field(
         default_factory=SMCRandomWalkSamplerConfig
     )
