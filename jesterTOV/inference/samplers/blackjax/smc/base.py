@@ -47,7 +47,7 @@ class TemperingResult:
     """Result of one adaptive-tempered-SMC anneal (lambda: 0 -> 1).
 
     Returned by :meth:`BlackjaxSMCSampler._run_tempering`. Bundles everything
-    a caller needs both to store results directly (plain ``smc-rw``/``smc-nuts``
+    a caller needs both to store results directly (plain ``smc-rw``
     use, via :meth:`BlackjaxSMCSampler.sample`) and to chain a further step
     targeting the same fixed final distribution (the IBIS sampler's final
     rejuvenation pass; see ``samplers/blackjax/smc/ibis.py``).

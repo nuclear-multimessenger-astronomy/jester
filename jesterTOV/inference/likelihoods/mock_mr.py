@@ -186,3 +186,199 @@ class MockMassRadiusLikelihood(LikelihoodBase):
 
         n_samples = logprobs.shape[0]
         return logsumexp(logprobs) - jnp.log(n_samples)
+
+
+class StackedMockMassRadiusLikelihood(LikelihoodBase):
+    r"""Several mock mass-radius observations evaluated as one likelihood.
+
+    Numerically equal to the sum of one
+    :class:`MockMassRadiusLikelihood` per observation with the same settings
+    (the same seed gives each observation the same standard-normal draws), but
+    all observations are stored as stacked arrays and evaluated with a single
+    ``vmap``. Under ``jit`` this compiles one copy of the per-observation code
+    instead of one per observation, which matters for catalogs of tens to
+    hundreds of mock observations.
+
+    It also exposes the per-event interface used by the data-tempering sampler
+    (``smc-pp``, :class:`~jesterTOV.inference.samplers.blackjax.smc.ibis.BlackJAXIBISSampler`):
+    :attr:`event_names`, :meth:`evaluate_per_event`,
+    :meth:`evaluate_single_event` and :meth:`subset`.
+
+    Parameters
+    ----------
+    observations : list[dict]
+        One dict per observation with keys ``name``, ``mean_mass``,
+        ``mean_radius``, ``std_mass``, ``std_radius`` and ``correlation``
+        (the format of the ``mock_mr`` JSON file).
+    penalty_value : float, optional
+        Log-likelihood penalty for a pre-sampled mass above
+        :math:`M_\mathrm{TOV}` (default: ``0.0``).
+    N_masses_evaluation : int, optional
+        Number of masses pre-sampled per observation (default: ``100``).
+    seed : int, optional
+        Seed of the mass pre-sampling (default: ``42``).
+    """
+
+    event_names: list[str]
+    penalty_value: float
+    N_masses_evaluation: int
+    seed: int
+
+    def __init__(
+        self,
+        observations: list[dict],
+        penalty_value: float = 0.0,
+        N_masses_evaluation: int = 100,
+        seed: int = 42,
+    ) -> None:
+        super().__init__()
+        if len(observations) == 0:
+            raise ValueError(
+                "StackedMockMassRadiusLikelihood needs at least one observation"
+            )
+        for obs in observations:
+            if not -1.0 < float(obs["correlation"]) < 1.0:
+                raise ValueError(
+                    f"Correlation for {obs['name']} must be strictly between -1 and 1, "
+                    f"got {obs['correlation']}."
+                )
+        self.event_names = [str(obs["name"]) for obs in observations]
+        self.penalty_value = penalty_value
+        self.N_masses_evaluation = N_masses_evaluation
+        self.seed = seed
+
+        mean_mass = jnp.array([float(o["mean_mass"]) for o in observations])
+        mean_radius = jnp.array([float(o["mean_radius"]) for o in observations])
+        std_mass = jnp.array([float(o["std_mass"]) for o in observations])
+        std_radius = jnp.array([float(o["std_radius"]) for o in observations])
+        rho = jnp.array([float(o["correlation"]) for o in observations])
+        self._mean_mass = mean_mass
+        self._mean_radius = mean_radius
+        self._std_mass = std_mass
+        self._std_radius = std_radius
+        self._rho = rho
+
+        # Same draws as MockMassRadiusLikelihood: x = mu + L z with z ~ N(0, 1) from key(seed);
+        # the mass is the first component, so mass = mean_mass + std_mass * z[:, 0].
+        z = jax.random.normal(jax.random.key(seed), shape=(N_masses_evaluation, 2))
+        self._mass_samples: Float[Array, "n_events n_samples"] = (
+            mean_mass[:, None] + std_mass[:, None] * z[None, :, 0]
+        )
+        logger.info(
+            f"Pre-sampled {N_masses_evaluation} masses for each of "
+            f"{len(observations)} mock mass-radius observations (seed={seed})"
+        )
+
+    @classmethod
+    def _from_arrays(
+        cls,
+        parent: "StackedMockMassRadiusLikelihood",
+        indices: Array,
+        event_names: list[str],
+    ) -> "StackedMockMassRadiusLikelihood":
+        new = object.__new__(cls)
+        new.event_names = event_names
+        new.penalty_value = parent.penalty_value
+        new.N_masses_evaluation = parent.N_masses_evaluation
+        new.seed = parent.seed
+        new._mean_mass = parent._mean_mass[indices]
+        new._mean_radius = parent._mean_radius[indices]
+        new._std_mass = parent._std_mass[indices]
+        new._std_radius = parent._std_radius[indices]
+        new._rho = parent._rho[indices]
+        new._mass_samples = parent._mass_samples[indices]
+        return new
+
+    @staticmethod
+    def _event_loglik(
+        masses: Float[Array, " n_samples"],
+        mean_mass: Float,
+        mean_radius: Float,
+        std_mass: Float,
+        std_radius: Float,
+        rho: Float,
+        masses_EOS: Float[Array, " n_points"],
+        radii_EOS: Float[Array, " n_points"],
+        penalty_value: float,
+    ) -> Float:
+        """Monte-Carlo log likelihood of one observation."""
+        radii = jnp.interp(masses, masses_EOS, radii_EOS)
+        dm = (masses - mean_mass) / std_mass
+        dr = (radii - mean_radius) / std_radius
+        one_minus_rho2 = 1.0 - rho**2
+        logpdf = (
+            -0.5 * (dm**2 - 2.0 * rho * dm * dr + dr**2) / one_minus_rho2
+            - jnp.log(2.0 * jnp.pi * std_mass * std_radius)
+            - 0.5 * jnp.log(one_minus_rho2)
+        )
+        penalty = jnp.where(masses > jnp.max(masses_EOS), penalty_value, 0.0)
+        return logsumexp(logpdf + penalty) - jnp.log(masses.shape[0])
+
+    def evaluate_per_event(
+        self, params: dict[str, Float | Array]
+    ) -> Float[Array, " n_events"]:
+        """Log likelihood of each observation, in :attr:`event_names` order.
+
+        Parameters
+        ----------
+        params : dict
+            Must contain ``'masses_EOS'`` (:math:`M_\\odot`, ascending) and
+            ``'radii_EOS'`` (km).
+
+        Returns
+        -------
+        Array
+            Shape ``(n_events,)``.
+        """
+        masses_EOS = params["masses_EOS"]
+        radii_EOS = params["radii_EOS"]
+        return jax.vmap(
+            lambda m, mm, mr, sm, sr, r: self._event_loglik(
+                m, mm, mr, sm, sr, r, masses_EOS, radii_EOS, self.penalty_value  # type: ignore[arg-type]
+            )
+        )(
+            self._mass_samples,
+            self._mean_mass,
+            self._mean_radius,
+            self._std_mass,
+            self._std_radius,
+            self._rho,
+        )
+
+    def evaluate_single_event(
+        self, params: dict[str, Float | Array], event_index: int | Array
+    ) -> Float:
+        """Log likelihood of one observation, selected by a (possibly traced) index."""
+        i = event_index
+        return self._event_loglik(
+            self._mass_samples[i],
+            self._mean_mass[i],
+            self._mean_radius[i],
+            self._std_mass[i],
+            self._std_radius[i],
+            self._rho[i],
+            params["masses_EOS"],  # type: ignore[arg-type]
+            params["radii_EOS"],  # type: ignore[arg-type]
+            self.penalty_value,
+        )
+
+    def subset(self, event_names: list[str]) -> "StackedMockMassRadiusLikelihood":
+        """A likelihood over only ``event_names`` (in that order), sharing the pre-sampled masses.
+
+        Raises
+        ------
+        ValueError
+            If ``event_names`` is empty or contains a name not in :attr:`event_names`.
+        """
+        if len(event_names) == 0:
+            raise ValueError("subset() requires at least one event name")
+        name_to_idx = {name: i for i, name in enumerate(self.event_names)}
+        unknown = [name for name in event_names if name not in name_to_idx]
+        if unknown:
+            raise ValueError(f"subset(): unknown event name(s): {unknown}")
+        indices = jnp.array([name_to_idx[name] for name in event_names])
+        return self._from_arrays(self, indices, list(event_names))
+
+    def evaluate(self, params: dict[str, Float | Array]) -> Float:
+        """Summed log likelihood over all observations."""
+        return jnp.sum(self.evaluate_per_event(params))

@@ -1,69 +1,28 @@
-r"""IBIS (Iterated Batch Importance Sampling, Chopin 2002) hybridized with
-likelihood tempering -- informally "partial-posteriors SMC" (YAML
-``type: "smc-pp"``, config class ``SMCPartialPosteriorsSamplerConfig``).
+r"""Data-tempering SMC with a likelihood-tempering fallback (YAML ``type: "smc-pp"``).
 
-GW events are assimilated one at a time into the posterior. From the current
-(unweighted, i.i.d.) particle set, each new event's log-likelihood is added
-to a running per-particle importance weight -- cheap, since it only needs
-that one event's likelihood, evaluated at flat, catalog-size-independent
-cost via :meth:`~jesterTOV.inference.likelihoods.gw.StackedGWLikelihood.evaluate_single_event`
-(see :meth:`BlackJAXIBISSampler._cheap_reweight_walk_incremental`).
-As long as the resulting effective sample size stays at or above
-``ess_threshold * n_particles``, this reweighting is accepted and the next
-event is queued the same way, with no resampling and no particle movement.
-Once ESS would drop below threshold (or the event list is exhausted), the
-entire queued span of events -- from the last real (moved) particle set --
-is assimilated in one shot via a full adaptive-tempered-SMC batch (lambda:
-0 -> 1), reusing :meth:`~jesterTOV.inference.samplers.blackjax.smc.base.BlackjaxSMCSampler._run_tempering`
-generalized to start from an arbitrary particle set and an arbitrary
-(logprior, loglikelihood) pair rather than always the prior. This is *not*
-vanilla IBIS (which resample-moves after every single datapoint) -- the
-ESS-triggered skip/batch hybrid described here is per
-``chapter3_data_analysis.tex`` (PhD-thesis, "Data tempering" section)
-[CITATION NEEDED -- exact reference to be filled in]. It also
-supersedes an earlier, more complex implementation of this idea (data
-tempering via a fractional per-event mask ramped in through
-``blackjax.smc.partial_posteriors_path``, with a nested ESS-bisection
-schedule within each event) -- that machinery is not reused here; this
-module instead anneals whole batches of events at once via ordinary
-whole-batch adaptive-lambda tempering, which is both simpler and (per the
-ESS-triggered batching itself) already only invoked when a single-shot
-reweight would not have been reliable anyway.
+This is the hybrid of iterated batch importance sampling (IBIS, data tempering;
+Chopin 2002) and adaptive likelihood tempering introduced in Wouters et al.
+(2026), arXiv:2610.07975; see the documentation page on data tempering.
 
-Scope (v1): random-walk inner kernel only (no NUTS). Only the batched
-``StackedGWLikelihood`` (``type: "gw"``) path is supported as an event
-source -- ``GWLikelihoodResampled`` (``type: "gw_resampled"``) is not
-supported and is rejected with a clear error (see
-:func:`split_event_and_background_likelihoods`); that likelihood resamples
-its mass grid fresh on every call, which is incompatible with the
-per-event, dynamically-indexed evaluation this module relies on
-(:meth:`~jesterTOV.inference.likelihoods.gw.StackedGWLikelihood.evaluate_single_event`,
-:meth:`~jesterTOV.inference.likelihoods.gw.StackedGWLikelihood.subset`). No
-warm-starting/resuming a run from a saved state -- distinct from the
-per-batch ``InferenceResult`` snapshots written for inspection when
-``config.save_intermediate_results`` is ``True`` (the default; see
-:meth:`BlackJAXIBISSampler.configure_intermediate_saving`), which are not
-themselves resumable.
+The posterior is first conditioned on the "background" likelihoods (everything
+that is not an event source, e.g. radio timing or chiEFT) with ordinary SMC-RW.
+The events of the event source (GW events or mock mass-radius observations) are
+then added one at a time. Each new event only reweights the current, uniformly
+weighted particles by its own log-likelihood, evaluated at a cost independent of
+the catalog size (``evaluate_single_event``). While the effective sample size
+stays at or above ``ess_threshold * n_particles`` the event is put in a queue and
+the particles do not move. Once it drops below that threshold, or when the event
+list is exhausted, all queued events are assimilated in one adaptive
+likelihood-tempering run (:meth:`~jesterTOV.inference.samplers.blackjax.smc.base.BlackjaxSMCSampler._run_tempering`),
+which starts from the current particles and targets the partial posterior
+conditioned on all events seen so far. The tempered target only evaluates the
+events it needs (``subset``), so the cost of a batch does not grow with the
+number of events still to come.
 
-Scaling note (resolved): earlier versions of this module (a) precomputed a
-full ``n_particles x n_events`` per-event log-likelihood matrix, over
-*every* configured event, every time the particle set changed, for cheap
-reweighting, and (b) built each real SMC batch's tempered target by
-evaluating *every* configured event's likelihood and only slicing out the
-needed span afterwards. Both meant cost scaled with the full catalog size
-regardless of how few events a given check/batch actually needed -- fine for
-tens of events, badly wrong for O(1000)-event catalogs (ET/CE), where it
-dominates runtime (see ``debug/new_jester_pp_smc/slow_pp_smc/FINDINGS.md`` in
-the parent project for the diagnosis). Fixed by scoping every likelihood
-evaluation to only the events actually needed:
-:meth:`BlackJAXIBISSampler._cheap_reweight_walk_incremental` evaluates one
-event at a time via ``evaluate_single_event`` (flat, O(1 event) cost, no
-retracing across events -- see that method's docstring), and
-:meth:`BlackJAXIBISSampler._make_batch_logprior_fn`/
-:meth:`~BlackJAXIBISSampler._make_batch_loglikelihood_fn` build their
-absorbed-events/new-batch-events sums via ``StackedGWLikelihood.subset()``,
-so a batch's cost scales with ``absorbed_upto`` and ``stop - start``, not
-with the total number of configured events.
+The inner kernel is the SMC random walk. An event source must provide
+``event_names``, ``evaluate``, ``evaluate_single_event`` and ``subset``; see
+:data:`EVENT_LIKELIHOOD_TYPES`. Per-batch results are saved for inspection when
+``save_intermediate_results`` is set; they cannot be used to resume a run.
 """
 
 from __future__ import annotations
@@ -90,10 +49,10 @@ from jesterTOV.inference.config.schema import (
 )
 from jesterTOV.inference.likelihoods.combined import CombinedLikelihood, ZeroLikelihood
 from jesterTOV.inference.likelihoods.gw import (
-    GWLikelihoodResampled,
     StackedConditionalGWLikelihood,
     StackedGWLikelihood,
 )
+from jesterTOV.inference.likelihoods.mock_mr import StackedMockMassRadiusLikelihood
 from jesterTOV.inference.samplers.jester_sampler import SamplerOutput
 from jesterTOV.inference.samplers.blackjax.base import BlackjaxSampler
 from jesterTOV.inference.samplers.blackjax.smc.base import TemperingResult
@@ -107,43 +66,47 @@ logger = get_logger("jester")
 
 __all__ = [
     "BlackJAXIBISSampler",
+    "EVENT_LIKELIHOOD_TYPES",
+    "EventLikelihood",
     "split_event_and_background_likelihoods",
 ]
+
+#: Likelihoods whose events smc-pp can assimilate one at a time.
+EVENT_LIKELIHOOD_TYPES = (
+    StackedGWLikelihood,
+    StackedConditionalGWLikelihood,
+    StackedMockMassRadiusLikelihood,
+)
+EventLikelihood = (
+    StackedGWLikelihood
+    | StackedConditionalGWLikelihood
+    | StackedMockMassRadiusLikelihood
+)
 
 
 def split_event_and_background_likelihoods(
     likelihood: LikelihoodBase,
-) -> tuple[LikelihoodBase, StackedGWLikelihood | StackedConditionalGWLikelihood]:
-    """Split a (possibly Combined) likelihood into its non-GW "always-on"
-    background piece and its single ``StackedGWLikelihood`` piece.
+) -> tuple[LikelihoodBase, EventLikelihood]:
+    """Split a (possibly combined) likelihood into its background and its event source.
 
     Parameters
     ----------
     likelihood : LikelihoodBase
-        Whatever ``create_combined_likelihood(config.likelihoods)`` produced
-        -- either a bare ``StackedGWLikelihood`` (if it was the only enabled
-        likelihood), or a ``CombinedLikelihood`` whose ``likelihoods_list``
-        contains exactly one ``StackedGWLikelihood`` plus zero or more other
-        likelihoods.
+        The output of ``create_combined_likelihood``: a single event source, or
+        a ``CombinedLikelihood`` that contains exactly one.
 
     Returns
     -------
     background : LikelihoodBase
-        ``CombinedLikelihood`` over every non-GW constituent (``ZeroLikelihood``
-        if none), i.e. everything except the ``StackedGWLikelihood``.
-    stacked_gw : StackedGWLikelihood or StackedConditionalGWLikelihood
-        The single GW likelihood, exposing ``evaluate_per_event`` and
-        ``event_names`` (assimilation order, fixed at construction time to
-        config order).
+        Everything except the event source (``ZeroLikelihood`` if nothing is left).
+    events : EventLikelihood
+        The event source (one of :data:`EVENT_LIKELIHOOD_TYPES`), whose events
+        are assimilated in the order of its ``event_names``.
 
     Raises
     ------
     ValueError
-        If no ``StackedGWLikelihood`` is present, if more than one is
-        present, or if a ``GWLikelihoodResampled`` instance is present
-        anywhere (smc-pp/IBIS only supports the ``type: "gw"`` /
-        ``StackedGWLikelihood`` path -- ``type: "gw_resampled"`` is
-        unsupported).
+        If the likelihood contains no event source or more than one.
     """
     constituents: list[LikelihoodBase] = (
         list(likelihood.likelihoods_list)
@@ -151,33 +114,16 @@ def split_event_and_background_likelihoods(
         else [likelihood]
     )
 
-    resampled = [c for c in constituents if isinstance(c, GWLikelihoodResampled)]
-    if resampled:
+    sources = [c for c in constituents if isinstance(c, EVENT_LIKELIHOOD_TYPES)]
+    if len(sources) != 1:
         raise ValueError(
-            "smc-pp (IBIS) does not support GWLikelihoodResampled "
-            "(type: 'gw_resampled'). Use type: 'gw' (StackedGWLikelihood) "
-            "for all GW events, or use a different sampler."
+            "smc-pp needs exactly one likelihood whose events are added one at a time: "
+            "a 'gw' block (all events in one block) or a 'mock_mr' block. "
+            f"Found {len(sources)}."
         )
+    events = sources[0]
 
-    stacked = [
-        c
-        for c in constituents
-        if isinstance(c, (StackedGWLikelihood, StackedConditionalGWLikelihood))
-    ]
-    if len(stacked) == 0:
-        raise ValueError(
-            "smc-pp (IBIS) requires exactly one GW likelihood block "
-            "(type: 'gw') to assimilate as events; none found in config."
-        )
-    if len(stacked) > 1:
-        raise ValueError(
-            "smc-pp (IBIS) requires exactly one 'gw' likelihood block; "
-            f"found {len(stacked)}. Combine all events into a single "
-            "type: 'gw' block's events list."
-        )
-    stacked_gw = stacked[0]
-
-    background_list = [c for c in constituents if c is not stacked_gw]
+    background_list = [c for c in constituents if c is not events]
     background: LikelihoodBase
     if len(background_list) > 1:
         background = CombinedLikelihood(background_list)
@@ -185,7 +131,7 @@ def split_event_and_background_likelihoods(
         background = background_list[0]
     else:
         background = ZeroLikelihood()
-    return background, stacked_gw
+    return background, events
 
 
 def _np_logsumexp(x: np.ndarray) -> float:
@@ -326,7 +272,7 @@ def _cheap_reweight_walk(
 
 
 class BlackJAXIBISSampler(BlackjaxSampler):
-    """IBIS (Chopin 2002) hybridized with likelihood tempering: assimilate GW
+    """IBIS (Chopin 2002) hybridized with likelihood tempering: assimilate
     events one at a time via cheap importance reweighting, falling back to a
     full adaptive-tempered-SMC batch whenever ESS would drop below
     ``ess_threshold * n_particles``. See the module docstring for the full
@@ -343,7 +289,7 @@ class BlackJAXIBISSampler(BlackjaxSampler):
     ----------
     likelihood : LikelihoodBase
         The full combined likelihood, as usual -- this sampler re-derives
-        (background, stacked GW likelihood) from it via
+        (background, event source) from it via
         :func:`split_event_and_background_likelihoods`.
     prior : Prior
         Prior object.
@@ -359,7 +305,7 @@ class BlackJAXIBISSampler(BlackjaxSampler):
 
     config: SMCPartialPosteriorsSamplerConfig
     background: LikelihoodBase
-    stacked_gw: StackedGWLikelihood | StackedConditionalGWLikelihood
+    stacked_gw: EventLikelihood
     event_names: list[str]
     metadata: dict
     final_state: Any | None
@@ -416,7 +362,7 @@ class BlackJAXIBISSampler(BlackjaxSampler):
         self._intermediate_save_fixed_params: dict[str, float] = {}
 
         logger.info(
-            f"Initializing BlackJAX IBIS sampler: {len(self.event_names)} GW "
+            f"Initializing BlackJAX IBIS sampler: {len(self.event_names)} "
             f"events to assimilate, ess_threshold={config.ess_threshold}, "
             f"{config.inner.n_particles} particles"
         )
@@ -435,7 +381,7 @@ class BlackJAXIBISSampler(BlackjaxSampler):
         return named_params
 
     def _get_single_event_particle_fn(self) -> Callable[[Array, Array | int], Array]:
-        """Jitted, particle-batched evaluator for ONE event's GW
+        """Jitted, particle-batched evaluator for ONE event's
         log-likelihood, selected by a dynamic index.
 
         Built once (lazily, on first call) and cached. Because
@@ -716,7 +662,7 @@ class BlackJAXIBISSampler(BlackjaxSampler):
             used as the intermediate result's filename
             (``results_<batch_key>.h5``).
         event_names_so_far : list[str]
-            GW events assimilated up to and including this batch.
+            Events assimilated up to and including this batch.
         batch_result : TemperingResult
             This batch's ``_run_tempering`` output, reused as
             ``self.final_state`` for the snapshot.
@@ -781,7 +727,7 @@ class BlackJAXIBISSampler(BlackjaxSampler):
             self.metadata = prev_metadata
 
     def sample(self, key: PRNGKeyArray) -> None:
-        """Run the IBIS outer loop until all GW events are assimilated.
+        """Run the IBIS outer loop until all events are assimilated.
 
         Evidence bookkeeping note: only the initial prior->background fold-in
         (step 1 below) and each real SMC batch's own ``logZ`` contribute to
@@ -1030,7 +976,7 @@ class BlackJAXIBISSampler(BlackjaxSampler):
 
     def get_log_prob(self) -> Array:
         """Get log posterior probabilities (evaluated against the full,
-        un-split ``self.likelihood`` -- background + all GW events).
+        un-split ``self.likelihood`` -- background + all events).
 
         Returns
         -------

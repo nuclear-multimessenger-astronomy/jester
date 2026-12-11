@@ -25,7 +25,10 @@ from jesterTOV.inference.likelihoods.constraints import (
 )
 from jesterTOV.inference.likelihoods.chieft import ChiEFTLikelihood
 from jesterTOV.inference.likelihoods.radio import RadioTimingLikelihood
-from jesterTOV.inference.likelihoods.mock_mr import MockMassRadiusLikelihood
+from jesterTOV.inference.likelihoods.mock_mr import (
+    MockMassRadiusLikelihood,
+    StackedMockMassRadiusLikelihood,
+)
 from jesterTOV.inference.likelihoods.gw import (
     GWLikelihood,
     StackedGWLikelihood,
@@ -2475,14 +2478,14 @@ class TestCombinedLikelihoodFactory:
 
         likelihood = factory.create_combined_likelihood(configs)
 
-        # Single mock M-R likelihood should be returned directly
-        assert isinstance(likelihood, MockMassRadiusLikelihood)
-        assert likelihood.psr_name == "PSR0"
+        # All observations go into one stacked likelihood
+        assert isinstance(likelihood, StackedMockMassRadiusLikelihood)
+        assert likelihood.event_names == ["PSR0"]
 
     def test_create_combined_likelihood_with_multiple_mock_mr_observations(
         self, tmp_path
     ):
-        """Test that one likelihood is created per entry in the mock observations JSON file."""
+        """All entries of the mock observations JSON file go into one stacked likelihood."""
         json_file = tmp_path / "mock_observations.json"
         json_file.write_text(
             json.dumps(
@@ -2515,12 +2518,8 @@ class TestCombinedLikelihoodFactory:
 
         likelihood = factory.create_combined_likelihood(configs)
 
-        assert isinstance(likelihood, CombinedLikelihood)
-        assert len(likelihood.likelihoods_list) == 2
-        assert {lik.psr_name for lik in likelihood.likelihoods_list} == {
-            "PSR0",
-            "PSR1",
-        }
+        assert isinstance(likelihood, StackedMockMassRadiusLikelihood)
+        assert likelihood.event_names == ["PSR0", "PSR1"]
 
 
 class TestGWEventPresets:
