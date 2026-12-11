@@ -42,6 +42,18 @@ L_sym = UniformPrior(10.0, 200.0, parameter_names=["L_sym"])
   - Optional `adaptive_step_size` targets a literal acceptance rate (`target_acceptance_rate`,
     default 0.234) instead of the fixed `random_walk_sigma` throughout; see
     "Adaptive step size (SMC-RW)" below
+- `type: "smc-pp"` - Data-tempering SMC (IBIS + likelihood tempering, Wouters et al. 2026, arXiv:2610.07975)
+  - `samplers/blackjax/smc/ibis.py` (`BlackJAXIBISSampler`); docs: `docs/overview/samplers/data_tempering.rst`
+  - Exactly one likelihood is the *event source* (`EVENT_LIKELIHOOD_TYPES`: `StackedGWLikelihood`,
+    `StackedConditionalGWLikelihood`, `StackedMockMassRadiusLikelihood`); all other likelihoods are the
+    background. `split_event_and_background_likelihoods` raises otherwise.
+  - An event source implements `event_names`, `evaluate`, `evaluate_per_event`, `evaluate_single_event(params, idx)`
+    and `subset(names)`. To add a new event source, implement these and add the class to `EVENT_LIKELIHOOD_TYPES`.
+  - Flow: SMC-RW on prior x background -> reweight with one event at a time -> when ESS < `ess_threshold`*N,
+    run `_run_tempering` (from `smc/base.py`) from the current particles with logprior = prior + background +
+    absorbed events (via `subset`) and loglikelihood = queued events -> `rejuvenate_particles` at the end.
+  - `save_intermediate_results` writes `outdir/substep_results/results_batch_NN.h5` after every update.
+  - Examples: `examples/inference/smc_data_tempering/` (radio, radio + 100 mock M-R with smc-rw and with smc-pp)
 - `type: "blackjax-ns-aw"` - Nested Sampling with Acceptance Walk (experimental)
   - For model comparison and evidence estimation
   - Needs additional testing/fixes
@@ -171,6 +183,8 @@ jesterTOV/inference/
 │       │   ├── base.py  # BlackjaxSMCSampler
 │       │   ├── random_walk.py  # SMC-RW (production ready)
 │       │   ├── independence.py # Student-t independence proposals for SMC-RW
+│       │   ├── ibis.py         # smc-pp: data tempering (BlackJAXIBISSampler)
+│       │   ├── rejuvenation.py # final MCMC rejuvenation of smc-pp
 │       │   └── persistent_inner_kernel_tuning.py  # update fn gets previous params
 │       └── nested_sampling/
 │           └── ns_aw.py # NS with Acceptance Walk (experimental)
@@ -338,6 +352,7 @@ if unused_params:
 SAMPLER_REGISTRY = {  # in samplers/__init__.py
     "blackjax-ns-aw": BlackJAXNSAWSampler,
     "smc-rw": BlackJAXSMCRandomWalkSampler,
+    "smc-pp": BlackJAXIBISSampler,
     "eos-reweighting": EOSReweightingSampler,
 }
 ```
@@ -349,6 +364,8 @@ JesterSampler (base)
     └─ BlackjaxSampler (blackjax/base.py) - Shared transform logic
         ├─ BlackjaxSMCSampler (blackjax/smc/base.py) - SMC framework
         │   └─ BlackJAXSMCRandomWalkSampler (blackjax/smc/random_walk.py)
+        ├─ BlackJAXIBISSampler (blackjax/smc/ibis.py) - smc-pp; holds an inner
+        │   BlackJAXSMCRandomWalkSampler (composition) for _setup_mcmc_kernel/_run_tempering
         └─ BlackJAXNSAWSampler (blackjax/nested_sampling/ns_aw.py)
 ```
 
@@ -431,6 +448,7 @@ Configuration files use YAML with Pydantic validation. See `examples/inference/*
   - Each likelihood has `enabled` flag and type-specific parameters
 - `sampler`: Sampler configuration (discriminated union by type)
   - SMC-RW: n_particles, n_mcmc_steps, target_ess, random_walk_sigma, adaptive_step_size, etc.
+  - smc-pp: ess_threshold, n_final_rejuvenation_steps, particle_batch_size, save_intermediate_results, inner (SMC-RW settings)
   - NS-AW: n_live_points, max_samples, etc.
 - `data_paths`: Override default data file locations (optional)
 - `outdir`: Output directory for results (default: "outdir")
@@ -460,6 +478,10 @@ Configuration files use YAML with Pydantic validation. See `examples/inference/*
 7. `TOVConstraintsLikelihoodConfig` - TOV solver success
 8. `GammaConstraintsLikelihoodConfig` - Spectral gamma bounds
 9. `ZeroLikelihoodConfig` - Prior-only sampling (no data)
+10. `MockMassRadiusLikelihoodConfig` - Mock M-R observations from a JSON file
+   - The factory builds ONE `StackedMockMassRadiusLikelihood` for all observations (closed-form bivariate
+     normal, same mass draws as the per-observation `MockMassRadiusLikelihood`; vmapped over events). It is an
+     smc-pp event source. There is no `N_masses_batch_size` any more.
 
 **IMPORTANT**: When modifying any file under `config/schemas/`, update `docs/inference/yaml_reference.md` by hand to keep the user documentation in sync.
 

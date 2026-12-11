@@ -59,14 +59,21 @@ Sampler backends available for Bayesian inference (flowMC, SMC-NUTS and the lega
      collapse as the posterior narrows quickly during tempering. See
      `jesterTOV/inference/CLAUDE.md` for the implementation details.
 
+2. **Data-tempering SMC** (`type: "smc-pp"`) - IBIS + likelihood tempering (Wouters et al. 2026, arXiv:2610.07975)
+   - Starts from an SMC-RW run on all likelihoods but one *event source* (a `gw` block or a `mock_mr` block), then
+     adds the events one at a time and runs likelihood tempering only when the ESS drops below `ess_threshold`
+   - For large catalogs (ET-like) and posteriors that are updated as events arrive
+   - Docs: `docs/overview/samplers/data_tempering.rst`; examples: `examples/inference/smc_data_tempering/`;
+     details in `jesterTOV/inference/CLAUDE.md`
+
 **Experimental:**
-2. **BlackJAX NS-AW** (`type: "blackjax-ns-aw"`) - Nested Sampling with Acceptance Walk
+3. **BlackJAX NS-AW** (`type: "blackjax-ns-aw"`) - Nested Sampling with Acceptance Walk
    - For model comparison and evidence estimation
    - Mimics bilby nested sampling setup
    - Needs additional type checking/fixes
 
 **Other:**
-3. **EOS reweighting** (`type: "eos-reweighting"`) - Likelihood reweighting of a fixed set of tabulated EOS curves
+4. **EOS reweighting** (`type: "eos-reweighting"`) - Likelihood reweighting of a fixed set of tabulated EOS curves
 
 **Example Configs Available:**
 ```bash
@@ -77,6 +84,7 @@ examples/inference/smc_random_walk/chiEFT/config.yaml
 examples/inference/smc_random_walk/  # SMC-RW examples
 examples/inference/blackjax-ns-aw/   # Nested sampling examples
 examples/inference/spectral/         # Spectral decomposition examples
+examples/inference/smc_data_tempering/  # smc-pp (data tempering) examples
 ```
 
 **Sampler Registry** (`jesterTOV/inference/samplers/__init__.py`):
@@ -84,6 +92,7 @@ examples/inference/spectral/         # Spectral decomposition examples
 SAMPLER_REGISTRY = {
     "blackjax-ns-aw": BlackJAXNSAWSampler,
     "smc-rw": BlackJAXSMCRandomWalkSampler,
+    "smc-pp": BlackJAXIBISSampler,
     "eos-reweighting": EOSReweightingSampler,
 }
 ```
@@ -206,7 +215,7 @@ value = array.item()  # type: ignore[union-attr]
   - `likelihoods/` - Observational constraints (GW, NICER, Radio, ChiEFT, REX, etc.); GW flows can be evaluated in float32 (`use_float32`) and several GW events are stacked into one `StackedGWLikelihood`
   - `flows/` - Normalizing flow utilities for GW likelihoods; includes `bilby_extract.py` for extracting posteriors from bilby HDF5 results
   - `data/` - Data loading and caching
-  - `samplers/` - SMC (random walk), Nested Sampling, EOS reweighting backends
+  - `samplers/` - SMC (random walk), data-tempering SMC (smc-pp), Nested Sampling, EOS reweighting backends
   - `run_inference.py` - Main orchestration
   - `result.py` - HDF5 result storage
 
@@ -307,7 +316,7 @@ uv run pytest tests/
 **End-to-End Tests** (`tests/test_inference/test_e2e/`):
 - Tests the full inference pipeline: config → sampler.sample() → SamplerOutput
 - Uses lightweight hyperparameters for fast execution (<2 min per test)
-- Covers all samplers: SMC-RW, BlackJAX NS-AW
+- Covers all samplers: SMC-RW, smc-pp (GW and mock M-R event sources), BlackJAX NS-AW
 - Catches integration bugs that unit tests miss
 
 **CI/CD Configuration**:
@@ -405,6 +414,7 @@ jesterTOV/inference/
 │       ├── smc/                 # Sequential Monte Carlo framework
 │       │   ├── base.py          # BlackjaxSMCSampler
 │       │   ├── random_walk.py   # SMC-RW (production ready)
+│       │   ├── ibis.py          # smc-pp data tempering
 │       │   └── persistent_inner_kernel_tuning.py  # update fn sees previous params
 │       └── nested_sampling/     # Nested sampling
 │           └── ns_aw.py         # NS with Acceptance Walk (experimental)
