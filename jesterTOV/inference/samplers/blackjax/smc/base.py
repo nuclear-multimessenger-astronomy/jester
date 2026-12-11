@@ -294,7 +294,8 @@ class BlackjaxSMCSampler(BlackjaxSampler):
         logprior_fn = self._wrap_dict_fn_for_flat_arrays(logprior_dict)
         loglikelihood_fn = self._wrap_dict_fn_for_flat_arrays(loglikelihood_dict)
 
-        key, subkey = jax.random.split(key)
+        # _run_tempering splits the key itself; passing it on unsplit keeps the random stream (and
+        # so the posterior, bit for bit) of the smc-rw sampler from before _run_tempering existed.
         initial_loglikelihood = None
         if (
             getattr(self.config, "cache_loglikelihood", False)
@@ -307,7 +308,7 @@ class BlackjaxSMCSampler(BlackjaxSampler):
                 self.config.log_prob_batch_size,
             ).log_likelihood
         result = self._run_tempering(
-            subkey,
+            key,
             initial_position_flat,
             logprior_fn,
             loglikelihood_fn,
