@@ -1,0 +1,1002 @@
+[
+  {
+    "name": "MOCK000",
+    "mean_mass": 1.1002,
+    "mean_radius": 13.8311,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.2283,
+    "true_radius": 13.6983
+  },
+  {
+    "name": "MOCK001",
+    "mean_mass": 1.8283,
+    "mean_radius": 13.7813,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.8165,
+    "true_radius": 13.6793
+  },
+  {
+    "name": "MOCK002",
+    "mean_mass": 1.7995,
+    "mean_radius": 13.0095,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.5962,
+    "true_radius": 13.7513
+  },
+  {
+    "name": "MOCK003",
+    "mean_mass": 1.4345,
+    "mean_radius": 13.0243,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.4728,
+    "true_radius": 13.754
+  },
+  {
+    "name": "MOCK004",
+    "mean_mass": 1.4779,
+    "mean_radius": 13.9372,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.4529,
+    "true_radius": 13.752
+  },
+  {
+    "name": "MOCK005",
+    "mean_mass": 1.9024,
+    "mean_radius": 13.5552,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.0087,
+    "true_radius": 13.5172
+  },
+  {
+    "name": "MOCK006",
+    "mean_mass": 2.0503,
+    "mean_radius": 13.3615,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.155,
+    "true_radius": 13.2921
+  },
+  {
+    "name": "MOCK007",
+    "mean_mass": 1.0306,
+    "mean_radius": 13.7807,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.2263,
+    "true_radius": 13.6975
+  },
+  {
+    "name": "MOCK008",
+    "mean_mass": 1.8301,
+    "mean_radius": 13.8758,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.8329,
+    "true_radius": 13.6701
+  },
+  {
+    "name": "MOCK009",
+    "mean_mass": 1.4754,
+    "mean_radius": 13.7594,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.3806,
+    "true_radius": 13.7413
+  },
+  {
+    "name": "MOCK010",
+    "mean_mass": 2.1982,
+    "mean_radius": 13.1848,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.2338,
+    "true_radius": 13.1059
+  },
+  {
+    "name": "MOCK011",
+    "mean_mass": 2.3134,
+    "mean_radius": 13.3812,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.1737,
+    "true_radius": 13.2532
+  },
+  {
+    "name": "MOCK012",
+    "mean_mass": 1.8312,
+    "mean_radius": 14.1469,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.8114,
+    "true_radius": 13.6822
+  },
+  {
+    "name": "MOCK013",
+    "mean_mass": 1.9568,
+    "mean_radius": 13.3119,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.9605,
+    "true_radius": 13.5692
+  },
+  {
+    "name": "MOCK014",
+    "mean_mass": 1.7091,
+    "mean_radius": 14.1347,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.6573,
+    "true_radius": 13.7415
+  },
+  {
+    "name": "MOCK015",
+    "mean_mass": 2.1026,
+    "mean_radius": 13.7781,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.0538,
+    "true_radius": 13.4599
+  },
+  {
+    "name": "MOCK016",
+    "mean_mass": 1.6869,
+    "mean_radius": 13.8063,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.5721,
+    "true_radius": 13.7536
+  },
+  {
+    "name": "MOCK017",
+    "mean_mass": 1.3521,
+    "mean_radius": 13.5123,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.4323,
+    "true_radius": 13.7498
+  },
+  {
+    "name": "MOCK018",
+    "mean_mass": 1.1258,
+    "mean_radius": 13.9201,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.3546,
+    "true_radius": 13.7355
+  },
+  {
+    "name": "MOCK019",
+    "mean_mass": 1.3003,
+    "mean_radius": 14.15,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.2888,
+    "true_radius": 13.718
+  },
+  {
+    "name": "MOCK020",
+    "mean_mass": 1.6098,
+    "mean_radius": 13.2006,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.6709,
+    "true_radius": 13.7381
+  },
+  {
+    "name": "MOCK021",
+    "mean_mass": 1.5471,
+    "mean_radius": 13.7861,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.5498,
+    "true_radius": 13.755
+  },
+  {
+    "name": "MOCK022",
+    "mean_mass": 2.0126,
+    "mean_radius": 13.6939,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.8462,
+    "true_radius": 13.6615
+  },
+  {
+    "name": "MOCK023",
+    "mean_mass": 0.9061,
+    "mean_radius": 13.2747,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.0164,
+    "true_radius": 13.6053
+  },
+  {
+    "name": "MOCK024",
+    "mean_mass": 1.6477,
+    "mean_radius": 13.4441,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.5713,
+    "true_radius": 13.7537
+  },
+  {
+    "name": "MOCK025",
+    "mean_mass": 1.5606,
+    "mean_radius": 12.9777,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.466,
+    "true_radius": 13.7533
+  },
+  {
+    "name": "MOCK026",
+    "mean_mass": 1.2954,
+    "mean_radius": 13.1541,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.2493,
+    "true_radius": 13.7056
+  },
+  {
+    "name": "MOCK027",
+    "mean_mass": 1.8709,
+    "mean_radius": 12.9392,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.759,
+    "true_radius": 13.708
+  },
+  {
+    "name": "MOCK028",
+    "mean_mass": 1.5096,
+    "mean_radius": 13.4465,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.5555,
+    "true_radius": 13.7548
+  },
+  {
+    "name": "MOCK029",
+    "mean_mass": 1.3146,
+    "mean_radius": 13.4618,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.3828,
+    "true_radius": 13.7418
+  },
+  {
+    "name": "MOCK030",
+    "mean_mass": 1.3711,
+    "mean_radius": 13.4407,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.2672,
+    "true_radius": 13.7113
+  },
+  {
+    "name": "MOCK031",
+    "mean_mass": 2.188,
+    "mean_radius": 13.5497,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.116,
+    "true_radius": 13.3637
+  },
+  {
+    "name": "MOCK032",
+    "mean_mass": 2.1566,
+    "mean_radius": 13.4128,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.0176,
+    "true_radius": 13.5066
+  },
+  {
+    "name": "MOCK033",
+    "mean_mass": 1.7954,
+    "mean_radius": 13.3367,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.7742,
+    "true_radius": 13.7012
+  },
+  {
+    "name": "MOCK034",
+    "mean_mass": 1.6027,
+    "mean_radius": 13.3897,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.4403,
+    "true_radius": 13.7506
+  },
+  {
+    "name": "MOCK035",
+    "mean_mass": 2.1799,
+    "mean_radius": 12.6074,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.2081,
+    "true_radius": 13.1732
+  },
+  {
+    "name": "MOCK036",
+    "mean_mass": 1.6128,
+    "mean_radius": 13.6255,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.7189,
+    "true_radius": 13.7236
+  },
+  {
+    "name": "MOCK037",
+    "mean_mass": 1.3485,
+    "mean_radius": 13.6479,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.5522,
+    "true_radius": 13.7549
+  },
+  {
+    "name": "MOCK038",
+    "mean_mass": 2.0388,
+    "mean_radius": 14.1157,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.149,
+    "true_radius": 13.3042
+  },
+  {
+    "name": "MOCK039",
+    "mean_mass": 1.4893,
+    "mean_radius": 14.513,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.4075,
+    "true_radius": 13.7459
+  },
+  {
+    "name": "MOCK040",
+    "mean_mass": 1.7416,
+    "mean_radius": 14.371,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.8881,
+    "true_radius": 13.632
+  },
+  {
+    "name": "MOCK041",
+    "mean_mass": 1.3552,
+    "mean_radius": 14.7844,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.4004,
+    "true_radius": 13.7448
+  },
+  {
+    "name": "MOCK042",
+    "mean_mass": 1.5444,
+    "mean_radius": 13.1221,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.3337,
+    "true_radius": 13.7306
+  },
+  {
+    "name": "MOCK043",
+    "mean_mass": 1.9789,
+    "mean_radius": 13.9637,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.8943,
+    "true_radius": 13.6272
+  },
+  {
+    "name": "MOCK044",
+    "mean_mass": 1.4699,
+    "mean_radius": 14.0991,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.2908,
+    "true_radius": 13.7186
+  },
+  {
+    "name": "MOCK045",
+    "mean_mass": 1.53,
+    "mean_radius": 13.9848,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.6292,
+    "true_radius": 13.7467
+  },
+  {
+    "name": "MOCK046",
+    "mean_mass": 1.4941,
+    "mean_radius": 14.7793,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.7401,
+    "true_radius": 13.716
+  },
+  {
+    "name": "MOCK047",
+    "mean_mass": 1.3927,
+    "mean_radius": 14.9717,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.241,
+    "true_radius": 13.7028
+  },
+  {
+    "name": "MOCK048",
+    "mean_mass": 1.7914,
+    "mean_radius": 14.0846,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.9331,
+    "true_radius": 13.5949
+  },
+  {
+    "name": "MOCK049",
+    "mean_mass": 1.709,
+    "mean_radius": 14.0567,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.6999,
+    "true_radius": 13.7301
+  },
+  {
+    "name": "MOCK050",
+    "mean_mass": 1.8147,
+    "mean_radius": 13.1311,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.793,
+    "true_radius": 13.6923
+  },
+  {
+    "name": "MOCK051",
+    "mean_mass": 1.38,
+    "mean_radius": 13.1939,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.4749,
+    "true_radius": 13.7541
+  },
+  {
+    "name": "MOCK052",
+    "mean_mass": 1.6914,
+    "mean_radius": 14.1056,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.5362,
+    "true_radius": 13.7555
+  },
+  {
+    "name": "MOCK053",
+    "mean_mass": 1.7863,
+    "mean_radius": 13.7085,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.6314,
+    "true_radius": 13.7463
+  },
+  {
+    "name": "MOCK054",
+    "mean_mass": 1.6548,
+    "mean_radius": 13.0856,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.5997,
+    "true_radius": 13.7509
+  },
+  {
+    "name": "MOCK055",
+    "mean_mass": 1.8592,
+    "mean_radius": 13.5888,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.8621,
+    "true_radius": 13.6509
+  },
+  {
+    "name": "MOCK056",
+    "mean_mass": 1.7556,
+    "mean_radius": 13.8973,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.7365,
+    "true_radius": 13.7173
+  },
+  {
+    "name": "MOCK057",
+    "mean_mass": 1.4216,
+    "mean_radius": 14.2236,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.5312,
+    "true_radius": 13.7557
+  },
+  {
+    "name": "MOCK058",
+    "mean_mass": 0.9784,
+    "mean_radius": 13.5446,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.0023,
+    "true_radius": 13.5985
+  },
+  {
+    "name": "MOCK059",
+    "mean_mass": 2.0027,
+    "mean_radius": 13.3774,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.0132,
+    "true_radius": 13.512
+  },
+  {
+    "name": "MOCK060",
+    "mean_mass": 1.5775,
+    "mean_radius": 13.7432,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.6627,
+    "true_radius": 13.7401
+  },
+  {
+    "name": "MOCK061",
+    "mean_mass": 1.5016,
+    "mean_radius": 13.834,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.4167,
+    "true_radius": 13.7475
+  },
+  {
+    "name": "MOCK062",
+    "mean_mass": 1.4953,
+    "mean_radius": 13.1636,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.6379,
+    "true_radius": 13.7452
+  },
+  {
+    "name": "MOCK063",
+    "mean_mass": 1.0739,
+    "mean_radius": 14.0709,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.1192,
+    "true_radius": 13.6543
+  },
+  {
+    "name": "MOCK064",
+    "mean_mass": 1.9291,
+    "mean_radius": 14.3884,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.1544,
+    "true_radius": 13.2933
+  },
+  {
+    "name": "MOCK065",
+    "mean_mass": 2.3126,
+    "mean_radius": 13.4269,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.2629,
+    "true_radius": 13.0198
+  },
+  {
+    "name": "MOCK066",
+    "mean_mass": 1.1492,
+    "mean_radius": 12.9096,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.0749,
+    "true_radius": 13.6337
+  },
+  {
+    "name": "MOCK067",
+    "mean_mass": 1.5192,
+    "mean_radius": 13.7996,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.4571,
+    "true_radius": 13.7524
+  },
+  {
+    "name": "MOCK068",
+    "mean_mass": 2.2234,
+    "mean_radius": 12.7134,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.9316,
+    "true_radius": 13.5962
+  },
+  {
+    "name": "MOCK069",
+    "mean_mass": 1.4949,
+    "mean_radius": 12.8302,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.401,
+    "true_radius": 13.7448
+  },
+  {
+    "name": "MOCK070",
+    "mean_mass": 1.6294,
+    "mean_radius": 14.0516,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.7236,
+    "true_radius": 13.7219
+  },
+  {
+    "name": "MOCK071",
+    "mean_mass": 1.7979,
+    "mean_radius": 13.7945,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.5315,
+    "true_radius": 13.7557
+  },
+  {
+    "name": "MOCK072",
+    "mean_mass": 1.8959,
+    "mean_radius": 13.1974,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.9879,
+    "true_radius": 13.5409
+  },
+  {
+    "name": "MOCK073",
+    "mean_mass": 2.3019,
+    "mean_radius": 12.0916,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.223,
+    "true_radius": 13.1353
+  },
+  {
+    "name": "MOCK074",
+    "mean_mass": 2.2079,
+    "mean_radius": 12.6984,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.1336,
+    "true_radius": 13.3329
+  },
+  {
+    "name": "MOCK075",
+    "mean_mass": 1.7043,
+    "mean_radius": 13.7738,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.7923,
+    "true_radius": 13.6927
+  },
+  {
+    "name": "MOCK076",
+    "mean_mass": 1.344,
+    "mean_radius": 13.7055,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.2045,
+    "true_radius": 13.6895
+  },
+  {
+    "name": "MOCK077",
+    "mean_mass": 2.2439,
+    "mean_radius": 13.5172,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.2084,
+    "true_radius": 13.1724
+  },
+  {
+    "name": "MOCK078",
+    "mean_mass": 1.0873,
+    "mean_radius": 14.3737,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.0302,
+    "true_radius": 13.612
+  },
+  {
+    "name": "MOCK079",
+    "mean_mass": 1.3123,
+    "mean_radius": 13.5715,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.3799,
+    "true_radius": 13.7412
+  },
+  {
+    "name": "MOCK080",
+    "mean_mass": 1.4896,
+    "mean_radius": 13.9711,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.3593,
+    "true_radius": 13.7366
+  },
+  {
+    "name": "MOCK081",
+    "mean_mass": 1.7712,
+    "mean_radius": 13.5853,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.8572,
+    "true_radius": 13.6542
+  },
+  {
+    "name": "MOCK082",
+    "mean_mass": 1.444,
+    "mean_radius": 13.4996,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.6219,
+    "true_radius": 13.7478
+  },
+  {
+    "name": "MOCK083",
+    "mean_mass": 1.261,
+    "mean_radius": 13.5316,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.1185,
+    "true_radius": 13.654
+  },
+  {
+    "name": "MOCK084",
+    "mean_mass": 0.9737,
+    "mean_radius": 14.0857,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.0164,
+    "true_radius": 13.6053
+  },
+  {
+    "name": "MOCK085",
+    "mean_mass": 1.7754,
+    "mean_radius": 13.1884,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.7711,
+    "true_radius": 13.7026
+  },
+  {
+    "name": "MOCK086",
+    "mean_mass": 1.8194,
+    "mean_radius": 14.3175,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.6271,
+    "true_radius": 13.747
+  },
+  {
+    "name": "MOCK087",
+    "mean_mass": 1.881,
+    "mean_radius": 14.4429,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.7674,
+    "true_radius": 13.7043
+  },
+  {
+    "name": "MOCK088",
+    "mean_mass": 1.783,
+    "mean_radius": 13.7412,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.7197,
+    "true_radius": 13.7233
+  },
+  {
+    "name": "MOCK089",
+    "mean_mass": 2.2432,
+    "mean_radius": 13.4554,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.1362,
+    "true_radius": 13.328
+  },
+  {
+    "name": "MOCK090",
+    "mean_mass": 2.0991,
+    "mean_radius": 12.5513,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.1719,
+    "true_radius": 13.2572
+  },
+  {
+    "name": "MOCK091",
+    "mean_mass": 1.3155,
+    "mean_radius": 14.8827,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.2402,
+    "true_radius": 13.7025
+  },
+  {
+    "name": "MOCK092",
+    "mean_mass": 2.3131,
+    "mean_radius": 13.6773,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.2021,
+    "true_radius": 13.1879
+  },
+  {
+    "name": "MOCK093",
+    "mean_mass": 2.0807,
+    "mean_radius": 13.6075,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.0051,
+    "true_radius": 13.5213
+  },
+  {
+    "name": "MOCK094",
+    "mean_mass": 1.795,
+    "mean_radius": 13.7087,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.8154,
+    "true_radius": 13.68
+  },
+  {
+    "name": "MOCK095",
+    "mean_mass": 1.4669,
+    "mean_radius": 13.89,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.8417,
+    "true_radius": 13.6645
+  },
+  {
+    "name": "MOCK096",
+    "mean_mass": 1.7525,
+    "mean_radius": 13.4054,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.6968,
+    "true_radius": 13.731
+  },
+  {
+    "name": "MOCK097",
+    "mean_mass": 2.1819,
+    "mean_radius": 13.4018,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 2.1704,
+    "true_radius": 13.2601
+  },
+  {
+    "name": "MOCK098",
+    "mean_mass": 1.2607,
+    "mean_radius": 13.2588,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.2976,
+    "true_radius": 13.7206
+  },
+  {
+    "name": "MOCK099",
+    "mean_mass": 1.8425,
+    "mean_radius": 13.9541,
+    "std_mass": 0.1,
+    "std_radius": 0.5,
+    "correlation": 0.0,
+    "true_mass": 1.7647,
+    "true_radius": 13.7055
+  }
+]

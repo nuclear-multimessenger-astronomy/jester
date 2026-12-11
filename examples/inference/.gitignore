@@ -1,3 +1,5 @@
 *.npz
 outdir/
 outdir_*/
+# Fiducial EOS of the smc_data_tempering examples (input, not a run output)
+!smc_data_tempering/injection_eos.npz
