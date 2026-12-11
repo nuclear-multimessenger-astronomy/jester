@@ -55,7 +55,6 @@
       ~MockMassRadiusLikelihoodConfig.json_file
       ~MockMassRadiusLikelihoodConfig.penalty_value
       ~MockMassRadiusLikelihoodConfig.N_masses_evaluation
-      ~MockMassRadiusLikelihoodConfig.N_masses_batch_size
       ~MockMassRadiusLikelihoodConfig.seed
       ~MockMassRadiusLikelihoodConfig.enabled
    

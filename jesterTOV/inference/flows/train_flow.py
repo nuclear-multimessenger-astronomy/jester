@@ -126,10 +126,11 @@ def load_posterior(
             same file. Defaults to None (unconditional).
 
     Returns:
-        data: Array of shape (n_samples, n_params) with selected target parameters
-        condition_data: Array of shape (n_samples, n_condition_params) with the
-            selected conditioning variables, or None if condition_names is None
-        metadata: Dictionary with loading information
+        Tuple ``(data, condition_data, metadata)``. ``data`` has shape
+        (n_samples, n_params) with the selected target parameters.
+        ``condition_data`` has shape (n_samples, n_condition_params) with the
+        conditioning variables, or is None if condition_names is None.
+        ``metadata`` is a dictionary with loading information.
 
     Raises:
         FileNotFoundError: If file doesn't exist

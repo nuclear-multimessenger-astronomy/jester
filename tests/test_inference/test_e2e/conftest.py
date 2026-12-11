@@ -4,6 +4,7 @@ These fixtures provide lightweight configurations for testing the complete
 sampling pipeline. Target runtime is less than 2 minutes per test.
 """
 
+import json
 import pytest
 import tempfile
 from pathlib import Path
@@ -291,6 +292,36 @@ def build_chieft_gw_config(
     return config
 
 
+def build_chieft_mock_mr_config(
+    sampler_config: dict[str, Any], prior_file: Path, output_dir: Path
+) -> dict[str, Any]:
+    """chiEFT (+ EOS constraints) as background plus a mock_mr block of four
+    observations, the event source of smc-pp."""
+    config = build_chieft_config(sampler_config, prior_file, output_dir)
+    observations = [
+        {
+            "name": f"MOCK{i}",
+            "mean_mass": m,
+            "mean_radius": r,
+            "std_mass": 0.1,
+            "std_radius": 0.5,
+            "correlation": 0.0,
+        }
+        for i, (m, r) in enumerate([(1.2, 12.2), (1.4, 12.0), (1.6, 11.9), (1.8, 11.7)])
+    ]
+    json_file = output_dir / "mock_observations.json"
+    json_file.write_text(json.dumps(observations))
+    config["likelihoods"].append(
+        {
+            "type": "mock_mr",
+            "enabled": True,
+            "json_file": str(json_file),
+            "N_masses_evaluation": 50,
+        }
+    )
+    return config
+
+
 def build_spectral_prior_only_config(
     sampler_config: dict[str, Any], prior_file: Path, output_dir: Path
 ) -> dict[str, Any]:
@@ -390,6 +421,24 @@ def smc_rw_gw_config(
     return build_chieft_gw_config(
         sampler_config, chieft_prior_file, mock_gw_events_model_dirs, e2e_temp_dir
     )
+
+
+@pytest.fixture
+def smc_pp_mock_mr_config(
+    chieft_prior_file: Path, e2e_temp_dir: Path
+) -> dict[str, Any]:
+    """smc-pp with chiEFT as background and four mock M-R observations as events."""
+    sampler_config = {"type": "smc-pp", **SMC_PP_LIGHTWEIGHT}
+    return build_chieft_mock_mr_config(sampler_config, chieft_prior_file, e2e_temp_dir)
+
+
+@pytest.fixture
+def smc_rw_mock_mr_config(
+    chieft_prior_file: Path, e2e_temp_dir: Path
+) -> dict[str, Any]:
+    """smc-rw on the same likelihoods as smc_pp_mock_mr_config."""
+    sampler_config = {"type": "smc-rw", **SMC_RW_GW_LIGHTWEIGHT}
+    return build_chieft_mock_mr_config(sampler_config, chieft_prior_file, e2e_temp_dir)
 
 
 @pytest.fixture

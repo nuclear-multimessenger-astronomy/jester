@@ -73,7 +73,7 @@ class TemperingResult:
         Same keys as :attr:`BlackjaxSMCSampler.metadata` (kernel_type,
         n_particles, n_mcmc_steps, target_ess, annealing_steps, final_ess,
         final_ess_percent, mean_ess, min_ess, mean_acceptance, logZ,
-        logZ_err, loop_time_seconds, and the four *_history lists).
+        logZ_err, loop_time_seconds, and the ``*_history`` lists).
     """
 
     particles_flat: Array

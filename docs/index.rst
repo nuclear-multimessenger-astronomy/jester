@@ -59,6 +59,7 @@ See the :doc:`overview/` guide for detailed explanations about what is implement
        GPU-accelerated Bayesian inference
 
        - :doc:`Sequential Monte Carlo <overview/samplers/smc>`
+       - :doc:`Data tempering <overview/samplers/data_tempering>`
        - :doc:`Nested Sampling <overview/samplers/nested_sampling>`
        - :doc:`EOS Reweighting <overview/samplers/eos_reweighting>`
 

@@ -1,0 +1,34 @@
+# Data-tempering SMC - Example Configurations
+
+These examples show the data-tempering SMC sampler (`type: "smc-pp"`), introduced in
+[Wouters et al. (2026)](https://arxiv.org/abs/2610.07975) and described in the documentation page
+"Data tempering (smc-pp)". All three use the metamodel + CSE EOS and the same prior as the other examples.
+
+- **`radio/`** - The masses of PSR J1614-2230 and PSR J0740+6620 (`smc-rw`).
+- **`radio_mock_mr/`** - Radio timing plus 100 mock mass-radius observations of a fiducial EOS, sampled jointly
+  with likelihood tempering (`smc-rw`).
+- **`radio_mock_mr_pp/`** - The same likelihoods with data tempering (`smc-pp`). The sampler first conditions the
+  prior on radio timing, then adds the 100 mock observations one at a time and only moves the particles when a batch
+  of observations would drop the effective sample size below `ess_threshold`. Its posterior should agree with
+  `radio_mock_mr/`. The posterior after every update is saved in `outdir/substep_results/`.
+
+## Mock data
+
+The fiducial EOS (`injection_eos.npz`, parameters in `injection_parameters.json`) is the sample of the `radio/`
+posterior whose M_TOV and R_1.4 are closest to the posterior medians. The 100 observations in
+`mock_observations.json` have true masses uniform between 1 Msun and M_TOV - 0.1 Msun and the fiducial radii, with
+Gaussian noise of 0.1 Msun and 0.5 km added to the observed means. `postprocessing.injection_eos_path` makes the
+plots show the fiducial EOS. To make new mock data, run `radio/` and then
+
+```bash
+uv run python make_mock_data.py radio/outdir/results.h5
+```
+
+## Running
+
+```bash
+cd radio_mock_mr_pp
+uv run run_jester_inference config.yaml
+```
+
+The mock-data runs are best run on a GPU.

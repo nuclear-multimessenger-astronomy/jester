@@ -550,7 +550,6 @@ Synthetic bivariate Gaussian mass-radius observations for testing the inference 
   json_file: "./mock_observations.json"  # Path to JSON file with mock observations
   penalty_value: 0.0     # Log-likelihood penalty when sampled mass exceeds M_TOV (default: 0.0)
   N_masses_evaluation: 100  # Number of mass samples for Monte-Carlo likelihood integration
-  N_masses_batch_size: 20   # Batch size for jax.lax.map processing (default: 20)
   seed: 42                  # Random seed for reproducible mass pre-sampling (default: 42)
 ```
 
@@ -559,12 +558,11 @@ Synthetic bivariate Gaussian mass-radius observations for testing the inference 
 - **`json_file`** (`str`) - Path to a JSON file containing the list of mock mass-radius observations. Each entry must have the keys `name`, `mean_mass`, `mean_radius`, `std_mass`, `std_radius`, `correlation`
 - **`penalty_value`** (`float`, default: `0.0`) - Log-likelihood penalty applied when a pre-sampled mass exceeds :math:`M_\mathrm{TOV}`
 - **`N_masses_evaluation`** (`int`, default: `100`) - Number of `(mass, radius)` samples pre-drawn from the joint Gaussian at initialisation for Monte-Carlo likelihood integration
-- **`N_masses_batch_size`** (`int`, default: `20`) - Batch size passed to `jax.lax.map` when evaluating the pre-sampled masses
 - **`seed`** (`int`, default: `42`) - Random seed for reproducible mass pre-sampling
 
 **Description:**
 
-Constrains the M-R relation using one or more synthetic bivariate Gaussian observations loaded from a JSON file. Each entry defines a mock pulsar measurement with a mean mass and radius, their standard deviations, and the Pearson correlation between the two; one `MockMassRadiusLikelihood` instance is created per entry. Masses are pre-sampled once at initialisation, and each likelihood call interpolates the EOS M-R curve at those masses and evaluates the bivariate Gaussian log-pdf, averaged via the log-sum-exp trick. The JSON file must be a list of objects with keys: `name`, `mean_mass`, `mean_radius`, `std_mass`, `std_radius`, `correlation`.
+Constrains the M-R relation using one or more synthetic bivariate Gaussian observations loaded from a JSON file. Each entry defines a mock pulsar measurement with a mean mass and radius, their standard deviations, and the Pearson correlation between the two. All entries are evaluated together by one {class}`~jesterTOV.inference.likelihoods.mock_mr.StackedMockMassRadiusLikelihood`, which gives the same log-likelihood as one {class}`~jesterTOV.inference.likelihoods.mock_mr.MockMassRadiusLikelihood` per entry but compiles only once, also for catalogs of hundreds of observations. With the `smc-pp` sampler, the entries are the events that are added one at a time. Masses are pre-sampled once at initialisation, and each likelihood call interpolates the EOS M-R curve at those masses and evaluates the bivariate Gaussian log-pdf, averaged via the log-sum-exp trick. The JSON file must be a list of objects with keys: `name`, `mean_mass`, `mean_radius`, `std_mass`, `std_radius`, `correlation`.
 
 Example `mock_observations.json`:
 
@@ -587,7 +585,7 @@ Example `mock_observations.json`:
 
 ## Samplers
 
-Choose a sampling algorithm for Bayesian inference. JESTER supports three backends: SMC with a random walk kernel, nested sampling, and EOS reweighting. For a conceptual comparison, see {ref}`overview-samplers`. The sampler base class is {class}`~jesterTOV.inference.samplers.jester_sampler.JesterSampler`. All samplers produce a {class}`~jesterTOV.inference.samplers.jester_sampler.SamplerOutput` with posterior samples, log-probabilities, and metadata. The base Pydantic schema is {class}`~jesterTOV.inference.config.schema.BaseSamplerConfig`.
+Choose a sampling algorithm for Bayesian inference. JESTER supports four backends: SMC with a random walk kernel, data-tempering SMC, nested sampling, and EOS reweighting. For a conceptual comparison, see {ref}`overview-samplers`. The sampler base class is {class}`~jesterTOV.inference.samplers.jester_sampler.JesterSampler`. All samplers produce a {class}`~jesterTOV.inference.samplers.jester_sampler.SamplerOutput` with posterior samples, log-probabilities, and metadata. The base Pydantic schema is {class}`~jesterTOV.inference.config.schema.BaseSamplerConfig`.
 
 ### Sequential Monte Carlo with random walk
 
@@ -631,6 +629,50 @@ sampler:
 - General-purpose Bayesian inference (**recommended default**)
 - Fast inference on CPU or GPU
 - When derivative information is unavailable or expensive
+
+::::
+
+### Data-tempering SMC (smc-pp)
+
+Adds the events of one likelihood block (`gw` or `mock_mr`) one at a time to a posterior conditioned on all other likelihoods, and runs likelihood tempering only when a batch of new events would drop the effective sample size below `ess_threshold`. Introduced in [Wouters et al. (2026)](https://arxiv.org/abs/2610.07975); see {ref}`sampler-data-tempering` for the algorithm. The Python class is {class}`~jesterTOV.inference.samplers.blackjax.smc.ibis.BlackJAXIBISSampler`. The Pydantic config schema is {class}`~jesterTOV.inference.config.schema.SMCPartialPosteriorsSamplerConfig`.
+
+::::{dropdown} **Data-tempering SMC configuration (type: "smc-pp")**
+
+```yaml
+sampler:
+  type: "smc-pp"
+  output_dir: "./outdir/"
+  n_eos_samples: 10000
+  log_prob_batch_size: 1000
+
+  ess_threshold: 0.5               # update once the ESS of the reweighted particles drops below this fraction
+  n_final_rejuvenation_steps: 10   # MCMC steps on the final posterior
+  particle_batch_size: 1000        # particles per jax.lax.map batch when one event is evaluated
+  save_intermediate_results: true  # posterior after every update in outdir/substep_results/
+  inner:                           # smc-rw settings of the initial run and of every update
+    n_particles: 5000
+    n_mcmc_steps: 10
+    target_ess: 0.9
+    random_walk_sigma: 0.05
+```
+
+**Field Details:**
+
+- **`ess_threshold`** (`float`, default: `0.5`) - A likelihood-tempering update is run once the ESS of the reweighted particles would drop below `ess_threshold * n_particles`. Not to be confused with `inner.target_ess`, which sets the temperature steps within an update.
+- **`inner`** (smc-rw settings, default: the `smc-rw` defaults) - All fields of the `smc-rw` sampler except `type`, used for the initial run on the background likelihoods and for every update. `inner.n_particles` sets the number of particles.
+- **`n_final_rejuvenation_steps`** (`int`, default: `10`) - MCMC steps on the final posterior after the last update, to remove the duplicates left by resampling.
+- **`particle_batch_size`** (`int`, default: `1000`) - Batch size of `jax.lax.map` over particles when one event is evaluated for the reweighting.
+- **`save_intermediate_results`** (`bool`, default: `true`) - Save the posterior after every update as `outdir/substep_results/results_batch_<NN>.h5`.
+
+**Requirements:** exactly one likelihood block must provide the events: a `gw` block (all GW events in one block, all with joint or all with conditional flows) or a `mock_mr` block. The events are added in the order of the block. All other enabled likelihoods form the starting posterior.
+
+**Output:**
+- Equally weighted posterior samples and the log evidence of the full catalog
+- `cheap_reweight_ess_history`, `batch_boundaries` and `cumulative_logZ_history` in the result histories, and `ibis_diagnostics.png`
+
+**When to Use:**
+- Catalogs of many events (e.g. next-generation GW detectors, mock-data studies)
+- Updating a posterior as new events arrive
 
 ::::
 

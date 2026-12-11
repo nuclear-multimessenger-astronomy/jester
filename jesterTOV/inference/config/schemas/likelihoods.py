@@ -814,12 +814,6 @@ class MockMassRadiusLikelihoodConfig(BaseLikelihoodConfig):
         description="Number of mass samples pre-drawn for Monte-Carlo likelihood integration",
     )
 
-    N_masses_batch_size: int = Field(
-        default=20,
-        gt=0,
-        description="Batch size for jax.lax.map processing of mass samples",
-    )
-
     seed: int = Field(
         default=42,
         ge=0,

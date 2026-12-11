@@ -35,7 +35,7 @@ Pre-sampled masses that exceed the maximum mass :math:`M_{\rm{TOV}}` predicted b
 Multiple mock observations
 ------------------------------
 
-The ``mock_mr`` likelihood type reads a JSON file listing one or more mock observations (see :ref:`yaml-reference` for the full field list). One :class:`~jesterTOV.inference.likelihoods.mock_mr.MockMassRadiusLikelihood` instance is created per entry in the file, and all instances are combined as independent measurements.
+The ``mock_mr`` likelihood type reads a JSON file listing one or more mock observations (see :ref:`yaml-reference` for the full field list). All entries are treated as independent measurements and evaluated together by one :class:`~jesterTOV.inference.likelihoods.mock_mr.StackedMockMassRadiusLikelihood`. Its log-likelihood is the sum of one :class:`~jesterTOV.inference.likelihoods.mock_mr.MockMassRadiusLikelihood` per entry, but the per-entry computation is compiled only once, so catalogs of hundreds of mock observations stay cheap to compile. The data-tempering sampler (:doc:`../samplers/data_tempering`) can add these entries one at a time.
 
 Usage
 -----
@@ -67,5 +67,5 @@ See ``examples/inference/smc_random_walk/mock_mr/`` for a complete working confi
 Further resources
 -------------------
 
-* API reference: :class:`jesterTOV.inference.likelihoods.mock_mr.MockMassRadiusLikelihood`
+* API reference: :class:`jesterTOV.inference.likelihoods.mock_mr.MockMassRadiusLikelihood` (one observation) and :class:`jesterTOV.inference.likelihoods.mock_mr.StackedMockMassRadiusLikelihood` (all observations of a ``mock_mr`` block)
 * Config class for usage in Bayesian inference workflows: :class:`jesterTOV.inference.config.schemas.likelihoods.MockMassRadiusLikelihoodConfig`

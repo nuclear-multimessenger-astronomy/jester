@@ -109,7 +109,9 @@ class TestSMCIBISE2E:
         n_batches = sampler.metadata["n_batches"]
         assert n_batches >= 1
 
-        saved_files = sorted((e2e_temp_dir / "substep_results").glob("results_batch_*.h5"))
+        saved_files = sorted(
+            (e2e_temp_dir / "substep_results").glob("results_batch_*.h5")
+        )
         assert len(saved_files) == n_batches
 
         for i, path in enumerate(saved_files, start=1):
@@ -159,3 +161,30 @@ class TestSMCIBISE2E:
         logZ_rw = sampler_rw.metadata["logZ"]
         assert jnp.isfinite(logZ_pp) and jnp.isfinite(logZ_rw)
         assert abs(logZ_pp - logZ_rw) < 5.0, (logZ_pp, logZ_rw)
+
+    @pytest.mark.timeout(900)
+    def test_smc_pp_mock_mr_events_match_smc_rw(
+        self, smc_pp_mock_mr_config, smc_rw_mock_mr_config
+    ):
+        """With a mock_mr block as event source, smc-pp assimilates every observation
+        and recovers the smc-rw posterior on the same likelihoods."""
+        sampler_pp = _run(smc_pp_mock_mr_config)
+        sampler_rw = _run(smc_rw_mock_mr_config)
+
+        metadata = sampler_pp.metadata
+        assert metadata["n_events"] == 4
+        assert metadata["batch_boundaries"][-1] == 4
+        assert len(metadata["cheap_reweight_ess_history"]) == 4
+        assert jnp.isfinite(metadata["logZ"])
+
+        output_pp = sampler_pp.get_sampler_output()
+        output_rw = sampler_rw.get_sampler_output()
+        for param in ["K_sat", "L_sym"]:
+            samples_pp, samples_rw = output_pp.samples[param], output_rw.samples[param]
+            se = (
+                float(jnp.var(samples_pp)) / len(samples_pp)
+                + float(jnp.var(samples_rw)) / len(samples_rw)
+            ) ** 0.5
+            diff = abs(float(jnp.mean(samples_pp)) - float(jnp.mean(samples_rw)))
+            assert diff < max(8.0 * se, 1e-6), (param, diff, se)
+        assert abs(metadata["logZ"] - sampler_rw.metadata["logZ"]) < 5.0

@@ -1,0 +1,54 @@
+# Same likelihoods as ../radio_mock_mr, sampled with data tempering (smc-pp): SMC-RW first conditions
+# the prior on the radio timing likelihood (all likelihoods except the mock_mr block), then the 100
+# mock mass-radius observations are added one at a time, in the order of the JSON file.
+seed: 43
+dry_run: false
+validate_only: false
+eos:
+  type: metamodel_cse
+  ndat_metamodel: 100
+  nmax_nsat: 25.0
+  nb_CSE: 8
+  crust_name: DH
+tov:
+  min_nsat_TOV: 0.75
+  ndat_TOV: 100
+  nb_masses: 100
+  type: gr
+prior:
+  specification_file: prior.prior
+likelihoods:
+- type: constraints_eos
+  enabled: true
+- type: radio
+  enabled: true
+  pulsars:
+  - name: J1614-2230
+    mass_mean: 1.937
+    mass_std: 0.014
+  - name: J0740+6620
+    mass_mean: 2.08
+    mass_std: 0.07
+- type: mock_mr
+  enabled: true
+  json_file: ../mock_observations.json
+  N_masses_evaluation: 200
+  seed: 42
+sampler:
+  type: smc-pp
+  ess_threshold: 0.5
+  n_final_rejuvenation_steps: 10
+  save_intermediate_results: true
+  inner:
+    n_particles: 5000
+    n_mcmc_steps: 10
+    target_ess: 0.9
+    random_walk_sigma: 0.05
+  n_eos_samples: 5000
+  output_dir: ./outdir/
+postprocessing:
+  enabled: true
+  make_cornerplot: true
+  make_massradius: true
+  make_pressuredensity: true
+  injection_eos_path: ../injection_eos.npz

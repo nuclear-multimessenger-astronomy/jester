@@ -14,6 +14,7 @@ Gravitational Wave Likelihoods
    gw.GWLikelihood
    gw.StackedGWLikelihood
    gw.ConditionalGWLikelihood
+   gw.StackedConditionalGWLikelihood
 
 X-ray Timing Likelihoods
 -------------------------
@@ -50,6 +51,7 @@ Mock Likelihoods
    :toctree: _autosummary
 
    mock_mr.MockMassRadiusLikelihood
+   mock_mr.StackedMockMassRadiusLikelihood
 
 Combined Likelihoods
 --------------------

@@ -26,6 +26,19 @@ If you use the ``jester`` software in your research, please cite our methods pap
 }
 ```
 
+If you use the data-tempering sampler (``type: smc-pp``, see {doc}`overview/samplers/data_tempering`), please also cite
+```bibtex
+@article{Wouters:2026nbh,
+    author = "Wouters, Thibeau and Ng, Thomas C. K. and Koehn, Hauke and Gittins, Fabian and Pang, Peter T. H. and Dietrich, Tim and Van Den Broeck, Chris",
+    title = "{Scalable and sequential inference of the neutron star equation of state with the Einstein Telescope}",
+    eprint = "2610.07975",
+    archivePrefix = "arXiv",
+    primaryClass = "astro-ph.HE",
+    month = "10",
+    year = "2026"
+}
+```
+
 More specifically, if you use the TOV solver implemented in ``anistropy.py``, please cite
 ```bibtex
 @article{Pang:2025fes,
@@ -75,7 +88,7 @@ Please consider citing the following papers as well:
 Here, we showcase papers that made use of ``jester`` in their methodology. 
 Did you write a paper using jester and would you like to show your work here? Open an issue or pull request!
 
-Introducing a data-tempering sequential Monte Carlo for sequential hierarchical inference, applied to EOS inference with Einstein Telescope mock data:
+Introducing a data-tempering sequential Monte Carlo for sequential hierarchical inference, applied to EOS inference with Einstein Telescope mock data (available as ``type: smc-pp``, see {doc}`overview/samplers/data_tempering`):
 ```bibtex
 @article{Wouters:2026nbh,
     author = "Wouters, Thibeau and Ng, Thomas C. K. and Koehn, Hauke and Gittins, Fabian and Pang, Peter T. H. and Dietrich, Tim and Van Den Broeck, Chris",
@@ -98,7 +111,7 @@ Constraining the EOS through direct-Urca cooling processes:
     primaryClass = "nucl-th",
     month = "9",
     year = "2026"
-}]
+}
 ```
 
 Joint hierarchical inference on the EOS, the neutron star population, and cosmology with one year of multimessenger detections with the Einstein Telescope:

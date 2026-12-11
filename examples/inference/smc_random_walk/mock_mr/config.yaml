@@ -25,7 +25,6 @@ likelihoods:
     enabled: true
     json_file: ./mock_observations.json
     N_masses_evaluation: 1000
-    N_masses_batch_size: 1000
     seed: 42
 
 sampler:

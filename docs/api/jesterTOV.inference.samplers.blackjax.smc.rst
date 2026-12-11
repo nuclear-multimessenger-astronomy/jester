@@ -13,7 +13,21 @@ SMC Samplers
    :toctree: _autosummary
 
    base.BlackjaxSMCSampler
+   base.TemperingResult
    random_walk.BlackJAXSMCRandomWalkSampler
+
+Data tempering (``smc-pp``)
+---------------------------
+
+SMC that adds the events of one likelihood one at a time and runs likelihood tempering only when a batch of new events
+is informative enough (see :doc:`/overview/samplers/data_tempering`).
+
+.. autosummary::
+   :toctree: _autosummary
+
+   ibis.BlackJAXIBISSampler
+   ibis.split_event_and_background_likelihoods
+   rejuvenation.rejuvenate_particles
 
 Independence moves
 ------------------

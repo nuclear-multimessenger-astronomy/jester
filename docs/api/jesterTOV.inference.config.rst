@@ -29,6 +29,7 @@ Schema Classes
    schema.BaseSamplerConfig
    schema.BlackJAXNSAWConfig
    schema.SMCRandomWalkSamplerConfig
+   schema.SMCPartialPosteriorsSamplerConfig
    schema.EOSReweightingConfig
    schema.EOSReweightingInferenceConfig
    schema.PostprocessingConfig

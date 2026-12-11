@@ -195,49 +195,35 @@ class SMCRandomWalkSamplerConfig(BaseSamplerConfig):
 
 
 class SMCPartialPosteriorsSamplerConfig(BaseSamplerConfig):
-    """Configuration for the IBIS-hybridized-with-likelihood-tempering sampler
-    ("partial posteriors" / smc-pp), which assimilates GW events one at a time.
+    """Configuration of data-tempering SMC (``smc-pp``, partial posteriors).
 
-    See ``samplers/blackjax/smc/ibis.py``'s module docstring for the full
-    algorithm. The user-facing "partial posteriors" naming here is
-    deliberately distinct from the internal "IBIS" class/module naming --
-    see that module's docstring for why.
+    The events of one likelihood (a ``gw`` or ``mock_mr`` block) are added one at a
+    time on top of a posterior conditioned on all other likelihoods, and the particles
+    are only moved, with likelihood tempering, when a batch of new events would drop
+    the effective sample size below ``ess_threshold``. See
+    :doc:`/overview/samplers/data_tempering` and
+    :mod:`~jesterTOV.inference.samplers.blackjax.smc.ibis`.
 
     Attributes
     ----------
     type : Literal["smc-pp"]
-        Sampler type identifier
+        Sampler type identifier.
     ess_threshold : float
-        Alpha in "if ESS >= alpha * N, keep cheaply reweighting; else run a
-        full SMC batch" (default: 0.5). Distinct from ``inner.target_ess``,
-        which governs the *within-batch* adaptive-lambda annealing schedule
-        -- do not conflate the two knobs.
+        A likelihood-tempering update is run once the ESS of the reweighted particles
+        would drop below ``ess_threshold * n_particles`` (default: 0.5). This is not
+        ``inner.target_ess``, which sets the temperature steps within an update.
     inner : SMCRandomWalkSamplerConfig
-        Full SMC-RW configuration for the batch-annealing fallback (RW
-        kernel only for now). ``inner.n_particles`` is authoritative for the
-        total particle count -- there is no separate top-level n_particles
-        field.
+        SMC-RW settings of the initial run on the background likelihoods and of every
+        update. ``inner.n_particles`` sets the number of particles.
     n_final_rejuvenation_steps : int
-        Number of fixed-target MCMC steps run on the terminal particles
-        after the last SMC batch's resample-to-uniform-weights step, to
-        de-duplicate the exact-duplicate particles that resampling produces
-        (see ``samplers/blackjax/smc/rejuvenation.py``). Default: 10.
+        MCMC steps on the final posterior after the last update, to remove the
+        duplicates left by resampling (default: 10).
     particle_batch_size : int
-        Batch size for ``jax.lax.map`` when computing the per-particle,
-        per-event log-likelihood matrix used for cheap ESS-threshold
-        reweighting (default: 1000). Distinct from ``log_prob_batch_size``
-        (used only for the post-hoc ``get_log_prob()``/EOS-sample pass); the
-        two are often set equal in practice but govern different, separately
-        tunable computations.
+        Batch size of ``jax.lax.map`` over particles when one event is evaluated for
+        the reweighting (default: 1000).
     save_intermediate_results : bool
-        When ``True`` (default), save a full ``InferenceResult`` HDF5
-        (posterior samples, derived EOS quantities via the TOV solver, and
-        metadata) after every data-tempering batch, to
-        ``outdir/substep_results/results_batch_<NN>.h5``, where ``<NN>`` is
-        the sequential (1-indexed) batch counter also used for logging
-        (``batch_01``, ``batch_02``, ...). Lets users inspect how the
-        posterior evolves batch-by-batch (e.g. which events are most
-        informative).
+        Save the posterior after every update to
+        ``outdir/substep_results/results_batch_<NN>.h5`` (default: True).
     """
 
     type: Literal["smc-pp"] = "smc-pp"
