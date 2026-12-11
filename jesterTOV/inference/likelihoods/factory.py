@@ -23,6 +23,7 @@ from .combined import CombinedLikelihood, ZeroLikelihood
 from . import gw as gw_module
 from .gw import GWLikelihood, StackedGWLikelihood
 from jesterTOV.inference.base.likelihood import LikelihoodBase
+from jesterTOV.inference.flows.batched import supports_batched_log_prob
 from jesterTOV.inference.flows.flow import Flow
 from .nicer import NICERLikelihood
 from .radio import RadioTimingLikelihood
@@ -325,10 +326,11 @@ def create_combined_likelihood(
 def _create_gw_likelihoods(config: GWLikelihoodConfig) -> list[LikelihoodBase]:
     """Build the likelihood(s) for a presampled GW config.
 
-    Returns a single ``GWLikelihood`` for one event, a single
-    ``StackedGWLikelihood`` for several events whose flows share an architecture,
-    and one ``GWLikelihood`` per event otherwise. All three give the same total
-    log-likelihood for the same seed.
+    Returns a single ``StackedGWLikelihood`` for several events whose flows share
+    an architecture, and for one event whose flow supports the batched flow
+    evaluation (``flows.batched.supports_batched_log_prob``, true for every flow
+    shipped with jester). Otherwise one ``GWLikelihood`` per event. All give the
+    same total log-likelihood for the same seed.
     """
     event_names = [event.name for event in config.events]
     model_dirs = [get_gw_model_dir(event) for event in config.events]
@@ -347,7 +349,9 @@ def _create_gw_likelihoods(config: GWLikelihoodConfig) -> list[LikelihoodBase]:
             for name, model_dir in zip(event_names, model_dirs)
         ]
 
-    if len(event_names) == 1:
+    if len(event_names) == 1 and not supports_batched_log_prob(
+        Flow.from_directory(model_dirs[0]).flow
+    ):
         return per_event()
 
     signatures = {
