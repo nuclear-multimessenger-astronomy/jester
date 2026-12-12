@@ -5,6 +5,24 @@ This is a guide on how to properly credit research works that introduced new fea
 
 _NOTE_: Papers introducing the physics underpinning the code are often described in the documentation of the respective class/functions: refer to the documentation of those classes for the correct citations.
 
+## Finding the papers to cite for your run
+
+The papers to cite depend on the configuration of a run.
+Besides ``jester`` itself, a run builds on an EOS model, a crust, a TOV solver, the data entering its likelihoods, and a sampler, each of which comes with its own references.
+Therefore, ``jester`` ships a command that reads a configuration file and writes the BibTeX entries, taken from INSPIRE-HEP, of every paper that work using this configuration should cite:
+
+:::{container} centered-command
+```bash
+jester_citations config.yaml
+```
+:::
+
+The ``jester`` methods paper always comes first.
+The comment above each entry explains why it is cited, and lines marked ``JESTER NOTE`` point out data that ``jester`` has no reference for, such as your own GW posterior samples, which you then have to cite yourself.
+Adding ``--output citations.bib`` writes the entries to a file, and the {ref}`configuration builder <config-builder>` shows the same entries in its ``references.bib`` tab.
+We try our best to keep these references complete and up to date.
+If you spot a reference with wrong information or think a reference is missing, please [open an issue](https://github.com/nuclear-multimessenger-astronomy/jester/issues/new?template=missing_reference.yml).
+
 ## Jester methods papers
 
 If you use the ``jester`` software in your research, please cite our methods paper

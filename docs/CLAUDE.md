@@ -367,6 +367,16 @@ Section Header
    examples/eos_tov/automatic_differentiation
 ```
 
+## Configuration builder
+
+`config_builder/index.md` is an interactive page that writes `config.yaml` and `prior.prior` and sends them to Google Colab. It lives entirely in `docs/` and changes nothing in `jesterTOV/`.
+
+- `config_builder/generate_builder_data.py` reads field names, types and defaults from the Pydantic schemas (plus the NICER registry, the GW flow presets and the crusts) and writes `_static/config_builder/builder_data.js` (gitignored). `conf.py` runs it on every build.
+- `_static/config_builder/builder_core.js` turns the builder state into the files, the Colab setup cell and the notebook (no DOM code, so it runs in node). `builder_ui.js` draws the page; `builder.css` styles it and the shiny button on the landing page.
+- Hand-written parts that must follow the code: the cards and one-line descriptions in `builder_ui.js` (`EOS_INFO`, `TOV_INFO`, `SAMPLER_INFO`, `LIKELIHOOD_INFO`, `GW_EVENT_INFO`, `NICER_INFO`), and `MAIN_FIELDS`, `LIKELIHOOD_ORDER` and `PRIOR_DEFAULTS` in `builder_core.js`. A new schema field appears automatically under "Advanced"; a new likelihood, EOS, TOV solver or sampler type does not appear until it is added there.
+- The `references.bib` tab of "Your files" shows `buildCitations` (`builder_core.js`), which mirrors `config_components` in `jesterTOV/inference/citations/match.py` on the builder state; the registry, notes and BibTeX come from jester through `builder_data.js`. The builder tests compare it with `jester_citations` on every scenario, byte for byte. The tab is added in `builder_ui.js` (`shownFiles`), not in `buildFiles`, so the Colab cell and the notebook carry only the run files; "Download files" does include it.
+- `config_builder/jester_colab.ipynb` is the notebook the "Run it on Google Colab" button opens (on `main`). It is generated: run `node docs/config_builder/make_colab_notebook.cjs` after changing `buildNotebook` or the `gw170817_colab` preset. It is excluded from Sphinx and nbQA.
+
 ## Known Issues
 
 **LaTeX rendering**: Requires MathJax 3 (configured in `conf.py`). If math doesn't render, check browser console for MathJax errors.

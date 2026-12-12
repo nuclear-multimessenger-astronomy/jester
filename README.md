@@ -2,7 +2,7 @@
 [![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://nuclear-multimessenger-astronomy.github.io/jester/)
 [![arXiv](https://img.shields.io/badge/arXiv-2504.15893-b31b1b.svg)](https://arxiv.org/abs/2504.15893)
 [![Citations](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Finspirehep.net%2Fapi%2Fliterature%2F2915009&query=%24.metadata.citation_count&label=citations&color=blue)](https://inspirehep.net/literature/2915009)
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/nuclear-multimessenger-astronomy/jester/blob/main/examples/google_colab/GW170817_Google_Colab.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/nuclear-multimessenger-astronomy/jester/blob/main/docs/config_builder/jester_colab.ipynb)
 
 # JESTER
 
@@ -19,8 +19,9 @@
 ## Try it out
 
 Try `jester` right away in your browser and infer the neutron star equation of state from GW170817 within 15 minutes — no installation required!
+Build your own run with the [configuration builder](https://nuclear-multimessenger-astronomy.github.io/jester/config_builder/index.html) and send it to a free Google Colab GPU with one click.
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/nuclear-multimessenger-astronomy/jester/blob/main/examples/google_colab/GW170817_Google_Colab.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/nuclear-multimessenger-astronomy/jester/blob/main/docs/config_builder/jester_colab.ipynb)
 
 ## What's in `jester`?
 
@@ -63,5 +64,6 @@ All development guidelines — including how to run tests, contribute code, add 
 ## Citing
 
 If you use `jester` in your work, please cite the relevant papers according to which parts you are using.
+`jester_citations config.yaml --output citations.bib` writes the BibTeX of every paper your run should cite, matched to its configuration.
 
 See the [citing page in the documentation](https://nuclear-multimessenger-astronomy.github.io/jester/citing.html) for the full list of references.

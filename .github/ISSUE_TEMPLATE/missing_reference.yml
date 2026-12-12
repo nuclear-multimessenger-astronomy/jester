@@ -1,0 +1,74 @@
+name: Missing or wrong reference
+description: Report a paper that jester should cite for a configuration, or a citation with wrong information.
+title: "Missing reference: "
+labels: ["missing-reference"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping us keep the citations of jester complete and correct.
+        These references are the ones written by `jester_citations config.yaml` and shown in the `references.bib` tab of the configuration builder.
+        Please replace the placeholder in the title with a short description, for example "Missing reference: SLy crust table".
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is the problem?
+      options:
+        - A reference is missing
+        - A reference has wrong information (authors, year, journal, BibTeX, ...)
+        - A reference is cited for the wrong reason or should not be cited
+    validations:
+      required: true
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Which part of jester does it concern?
+      options:
+        - EOS model
+        - Crust
+        - TOV solver
+        - Likelihood or data set (GW, NICER, radio, chiEFT, PREX/CREX, ...)
+        - Sampler
+        - jester itself or one of its software dependencies
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: config
+    attributes:
+      label: Configuration
+      description: 'The configuration option it belongs to, for example `eos.type: metamodel_cse`, `crust_name: SLy` or the NICER pulsar and flow you use.'
+      placeholder: 'likelihoods: nicer, pulsar J0030, Vinciguerra et al. samples'
+
+  - type: input
+    id: identifier
+    attributes:
+      label: Identifier of the paper
+      description: 'Preferably the INSPIRE-HEP key. Otherwise an arXiv ID, a DOI or a NASA ADS bibcode.'
+      placeholder: 'Douchin:2001sv, arXiv:astro-ph/0111092, 10.1051/0004-6361:20011402 or 2001A&A...380..151D'
+    validations:
+      required: true
+
+  - type: textarea
+    id: bibtex
+    attributes:
+      label: BibTeX
+      description: 'The BibTeX entry, preferably from INSPIRE-HEP, otherwise from NASA ADS or the publisher. For a wrong entry, paste the corrected version.'
+      render: bibtex
+
+  - type: textarea
+    id: reason
+    attributes:
+      label: Why should it be cited?
+      description: 'One line on what the paper provides, as it would appear in the comment above the entry, for example "SLy crust table".'
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: 'Other context, links or related references.'
