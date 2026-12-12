@@ -120,6 +120,12 @@ Covers:
 - Integration with transform system
 - Configuration and factory patterns
 - Testing including full inference pipeline
+
+### Adding a New Reference
+
+Want to add a paper that `jester_citations` and the configuration builder should cite? See:
+
+**📖 [Adding a New Reference](docs/developer_guide/adding_new_reference.md)**
 - Statistical model documentation
 
 ## General Contribution Requirements

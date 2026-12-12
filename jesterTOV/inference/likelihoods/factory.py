@@ -25,7 +25,8 @@ from .gw import GWLikelihood, StackedGWLikelihood
 from jesterTOV.inference.base.likelihood import LikelihoodBase
 from jesterTOV.inference.flows.batched import supports_batched_log_prob
 from jesterTOV.inference.flows.flow import Flow
-from .nicer import NICERLikelihood
+from .nicer import NICERLikelihood, _resolve_repo_path
+from jesterTOV.inference.data.gw_flows import GW_FLOWS
 from .radio import RadioTimingLikelihood
 from .chieft import ChiEFTLikelihood
 from .constraints import (
@@ -38,11 +39,12 @@ from jesterTOV.logging_config import get_logger
 
 logger = get_logger("jester")
 
-# Preset flow model directories for GW events with trained flows
-# Paths are relative to jesterTOV/inference/ directory
-GW_EVENT_PRESETS = {
-    "GW170817": "flows/models/gw_maf/gw170817/gw170817_gwtc1_lowspin",
-    "GW190425": "flows/models/gw_maf/gw190425/gw190425_phenompnrt_ls",
+# Default flow directory of each GW event, relative to the jesterTOV/inference/
+# directory. The defaults are marked in jesterTOV/inference/data/gw_flows.py.
+GW_EVENT_PRESETS: dict[str, str] = {
+    flow.event: flow.relative_model_dir.removeprefix("jesterTOV/inference/")
+    for flow in GW_FLOWS
+    if flow.default
 }
 
 
@@ -70,8 +72,15 @@ def get_gw_model_dir(event: GWEventConfig) -> str:
     event_name_upper = event_name.upper()
 
     # If nf_model_dir is provided and not empty, use it directly
+    # Relative paths are looked up in the working directory, then in the
+    # repository root, so the flow directories in the docs work from anywhere.
+    # A path found in neither place is returned as given, so that loading the
+    # flow reports the missing directory.
     if event.nf_model_dir:
-        return str(Path(event.nf_model_dir).resolve())
+        try:
+            return _resolve_repo_path(event.nf_model_dir, "GW flow directory")
+        except FileNotFoundError:
+            return str(Path(event.nf_model_dir).resolve())
 
     # Check if event is in presets
     if event_name_upper not in GW_EVENT_PRESETS:
