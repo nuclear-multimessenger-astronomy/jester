@@ -820,6 +820,14 @@ class MockMassRadiusLikelihoodConfig(BaseLikelihoodConfig):
         description="Random seed for reproducible mass pre-sampling",
     )
 
+    data_as_arguments: bool = Field(
+        default=False,
+        description=(
+            "Pass the observations to the compiled programs as arguments instead of constants, so that a "
+            "catalogue with the same number of observations reuses the compiled programs (smc-rw)"
+        ),
+    )
+
 
 # Discriminated union of all likelihood types
 LikelihoodConfig = Annotated[

@@ -6,6 +6,7 @@ Backend-specific implementations (e.g., BlackJAX SMC, nested sampling) should
 inherit from JesterSampler and implement the sampler initialization.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -35,6 +36,56 @@ EOS_OUTPUT_KEYS = (
     "n_TOV",
 )
 """Outputs of the likelihood transforms that are stored with the posterior."""
+
+
+class _DataJit:
+    """A jitted function that takes the likelihood's data arrays as an extra first argument."""
+
+    def __init__(self, fn: Callable[..., Any], likelihood: LikelihoodBase) -> None:
+        self._likelihood = likelihood
+
+        def with_data(data: dict[str, Array], *args: Any) -> Any:
+            with likelihood.bind_data(data):
+                return fn(*args)
+
+        # Name the program after fn, so the compilation-cache entries stay recognisable
+        with_data.__name__ = getattr(fn, "__name__", "with_data")
+        self._jitted = jax.jit(with_data)
+
+    def __call__(self, *args: Any) -> Any:
+        return self._jitted(self._likelihood.data_arrays(), *args)
+
+    def lower(self, *args: Any) -> Any:
+        return self._jitted.lower(self._likelihood.data_arrays(), *args)
+
+
+def jit_with_likelihood_data(
+    fn: Callable[..., Any], likelihood: LikelihoodBase
+) -> Callable[..., Any]:
+    """``jax.jit(fn)``, with the data arrays of ``likelihood`` passed as arguments instead of constants.
+
+    ``fn`` must read the likelihood only while it is traced (as every function evaluating it does). The
+    jitted function is called with the arrays of :meth:`LikelihoodBase.data_arrays` as an extra argument,
+    and ``fn`` is traced inside :meth:`LikelihoodBase.bind_data`, so the likelihood computes with the
+    traced arguments. The compiled program then does not depend on the data values, and a data set of the
+    same shapes reuses it, also from the persistent compilation cache of another process. For a
+    likelihood without data arrays (the default) this is ``jax.jit(fn)``.
+
+    Parameters
+    ----------
+    fn : Callable
+        Function to compile.
+    likelihood : LikelihoodBase
+        The likelihood that ``fn`` evaluates.
+
+    Returns
+    -------
+    Callable
+        Called like ``fn``; has a ``lower`` method like a jitted function.
+    """
+    if not likelihood.data_arrays():
+        return jax.jit(fn)
+    return _DataJit(fn, likelihood)
 
 
 class BatchEvaluation(NamedTuple):
@@ -180,7 +231,9 @@ class JesterSampler:
 
         # One compiled function for every batched evaluation outside the sampling loop, so the
         # startup check, the final log_prob and the EOS outputs share a single compilation.
-        self._batch_eval = jax.jit(jax.vmap(self._prior_space_posterior_and_eos))
+        self._batch_eval = jit_with_likelihood_data(
+            jax.vmap(self._prior_space_posterior_and_eos), likelihood
+        )
 
     def _prior_space_posterior_and_eos(
         self, named_params: dict[str, Float]

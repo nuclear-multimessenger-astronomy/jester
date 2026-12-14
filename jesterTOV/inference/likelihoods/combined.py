@@ -1,5 +1,8 @@
 r"""Combined and utility likelihood classes"""
 
+from collections.abc import Iterator
+from contextlib import ExitStack, contextmanager
+
 import jax.numpy as jnp
 from jaxtyping import Array, Float
 
@@ -51,6 +54,29 @@ class CombinedLikelihood(LikelihoodBase):
             [likelihood.evaluate(params) for likelihood in self.likelihoods_list]
         )
         return jnp.sum(all_log_likelihoods)
+
+    def data_arrays(self) -> dict[str, Array]:
+        """Data arrays of all members, keyed ``"<index>/<name>"``."""
+        return {
+            f"{i}/{name}": value
+            for i, likelihood in enumerate(self.likelihoods_list)
+            for name, value in likelihood.data_arrays().items()
+        }
+
+    @contextmanager
+    def bind_data(self, data: dict[str, Array]) -> Iterator[None]:
+        """Bind each member's part of ``data`` (keys as in :meth:`data_arrays`)."""
+        with ExitStack() as stack:
+            for i, likelihood in enumerate(self.likelihoods_list):
+                prefix = f"{i}/"
+                part = {
+                    key[len(prefix) :]: value
+                    for key, value in data.items()
+                    if key.startswith(prefix)
+                }
+                if part:
+                    stack.enter_context(likelihood.bind_data(part))
+            yield
 
 
 class ZeroLikelihood(LikelihoodBase):

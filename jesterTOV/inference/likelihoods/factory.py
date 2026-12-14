@@ -300,6 +300,7 @@ def create_combined_likelihood(
                         penalty_value=config.penalty_value,
                         N_masses_evaluation=config.N_masses_evaluation,
                         seed=config.seed,
+                        data_as_arguments=config.data_as_arguments,
                     )
                 )
 

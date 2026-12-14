@@ -25,7 +25,10 @@ from jesterTOV.inference.base import (
     NtoMTransform,
 )
 from jesterTOV.inference.config.schema import SMCRandomWalkSamplerConfig
-from jesterTOV.inference.samplers.jester_sampler import SamplerOutput
+from jesterTOV.inference.samplers.jester_sampler import (
+    SamplerOutput,
+    jit_with_likelihood_data,
+)
 from jesterTOV.inference.samplers.blackjax.base import BlackjaxSampler
 from jesterTOV.logging_config import get_logger
 
@@ -638,7 +641,8 @@ class BlackjaxSMCSampler(BlackjaxSampler):
         # (the progress printing) would keep JAX from storing the compiled loop in its persistent
         # cache; with seconds per step the host round trip per step costs nothing. The carry is
         # made of arrays from the start, so the step compiles once.
-        step_fn = jax.jit(body_fn)
+        # With data_as_arguments, the likelihood's data are arguments of the step, not constants.
+        step_fn = jit_with_likelihood_data(body_fn, self.likelihood)
         self._step_fn = step_fn
         # jnp.array with an explicit dtype also drops weak types: a Python 0.0 for the log evidence is a weak
         # float64 that the step returns as a strong one, which made the second call recompile.

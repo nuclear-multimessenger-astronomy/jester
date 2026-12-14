@@ -15,6 +15,9 @@ pre-sampled mass.  The joint log-probability is then computed using the same
 ``MultivariateGaussianPrior.log_prob`` and averaged with the log-sum-exp trick.
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 import jax
 import jax.numpy as jnp
 from jax.scipy.special import logsumexp
@@ -217,12 +220,28 @@ class StackedMockMassRadiusLikelihood(LikelihoodBase):
         Number of masses pre-sampled per observation (default: ``100``).
     seed : int, optional
         Seed of the mass pre-sampling (default: ``42``).
+    data_as_arguments : bool, optional
+        Pass the observations and pre-sampled masses to the compiled programs as arguments instead of
+        compiling them in as constants (default: ``False``). The program then does not depend on the data
+        values, so a catalogue with the same number of observations reuses it (from the persistent
+        compilation cache) instead of compiling again. The values are the same either way.
     """
 
     event_names: list[str]
     penalty_value: float
     N_masses_evaluation: int
     seed: int
+    data_as_arguments: bool
+
+    # Attribute names of the arrays returned by data_arrays(), by key
+    _DATA_ATTRIBUTES = {
+        "mean_mass": "_mean_mass",
+        "mean_radius": "_mean_radius",
+        "std_mass": "_std_mass",
+        "std_radius": "_std_radius",
+        "rho": "_rho",
+        "mass_samples": "_mass_samples",
+    }
 
     def __init__(
         self,
@@ -230,8 +249,10 @@ class StackedMockMassRadiusLikelihood(LikelihoodBase):
         penalty_value: float = 0.0,
         N_masses_evaluation: int = 100,
         seed: int = 42,
+        data_as_arguments: bool = False,
     ) -> None:
         super().__init__()
+        self.data_as_arguments = data_as_arguments
         if len(observations) == 0:
             raise ValueError(
                 "StackedMockMassRadiusLikelihood needs at least one observation"
@@ -281,6 +302,7 @@ class StackedMockMassRadiusLikelihood(LikelihoodBase):
         new.penalty_value = parent.penalty_value
         new.N_masses_evaluation = parent.N_masses_evaluation
         new.seed = parent.seed
+        new.data_as_arguments = parent.data_as_arguments
         new._mean_mass = parent._mean_mass[indices]
         new._mean_radius = parent._mean_radius[indices]
         new._std_mass = parent._std_mass[indices]
@@ -288,6 +310,27 @@ class StackedMockMassRadiusLikelihood(LikelihoodBase):
         new._rho = parent._rho[indices]
         new._mass_samples = parent._mass_samples[indices]
         return new
+
+    def data_arrays(self) -> dict[str, Array]:
+        """The observations and pre-sampled masses, if ``data_as_arguments``; otherwise none."""
+        if not self.data_as_arguments:
+            return {}
+        return {key: getattr(self, attr) for key, attr in self._DATA_ATTRIBUTES.items()}
+
+    @contextmanager
+    def bind_data(self, data: dict[str, Array]) -> Iterator[None]:
+        """Use ``data`` (keys of :meth:`data_arrays`) as the observations inside the block."""
+        if not data:
+            yield
+            return
+        saved = {attr: getattr(self, attr) for attr in self._DATA_ATTRIBUTES.values()}
+        try:
+            for key, attr in self._DATA_ATTRIBUTES.items():
+                setattr(self, attr, data[key])
+            yield
+        finally:
+            for attr, value in saved.items():
+                setattr(self, attr, value)
 
     @staticmethod
     def _event_loglik(

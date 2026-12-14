@@ -114,6 +114,13 @@ faster GW likelihood on a GV100 (5000 particles, float32, batch 100).
   evaluates the true likelihood once per proposal and stores it there. Without it, blackjax's tempered SMC evaluates the
   likelihood in the ESS solver, the MCMC init and the reweighting as well (13 instead of 10 calls per step with 10 moves,
   and four copies of the likelihood in the compiled loop). Results are identical either way.
+- Likelihood data as arguments (`mock_mr.data_as_arguments`, default false): `LikelihoodBase.data_arrays()` /
+  `bind_data()` (no-op by default, forwarded by `CombinedLikelihood`), and `jester_sampler.jit_with_likelihood_data`,
+  used for `_batch_eval` and the SMC `step_fn`. The data become arguments of the compiled programs instead of
+  constants, so a new catalogue of the same size reuses the programs (also from the persistent cache in a new
+  process): ~25 s of compilation saved per catalogue on the GV100. Pitfall: a likelihood `jax.jit` that already ran
+  eagerly outside the boundary keeps its traced constants (values stay right, sharing is lost). smc-pp not wired.
+  Tests: `tests/test_inference/test_likelihood_data_arguments.py`.
 - SMC-RW independence moves (`independence_probability`, default 0 = old code path, `independence_dof` 5,
   `independence_scale` 1; `smc/independence.py`, `random_walk.py::_mixed_kernel`): with probability p a move draws
   from a multivariate Student-t fitted to the particles (in the update fn, as `ind_mean`/`ind_chol` kernel params)

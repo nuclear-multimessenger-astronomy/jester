@@ -553,6 +553,7 @@ Synthetic bivariate Gaussian mass-radius observations for testing the inference 
   penalty_value: 0.0     # Log-likelihood penalty when sampled mass exceeds M_TOV (default: 0.0)
   N_masses_evaluation: 100  # Number of mass samples for Monte-Carlo likelihood integration
   seed: 42                  # Random seed for reproducible mass pre-sampling (default: 42)
+  data_as_arguments: false  # Observations as arguments of the compiled programs (default: false)
 ```
 
 **Field Details:**
@@ -561,6 +562,7 @@ Synthetic bivariate Gaussian mass-radius observations for testing the inference 
 - **`penalty_value`** (`float`, default: `0.0`) - Log-likelihood penalty applied when a pre-sampled mass exceeds :math:`M_\mathrm{TOV}`
 - **`N_masses_evaluation`** (`int`, default: `100`) - Number of `(mass, radius)` samples pre-drawn from the joint Gaussian at initialisation for Monte-Carlo likelihood integration
 - **`seed`** (`int`, default: `42`) - Random seed for reproducible mass pre-sampling
+- **`data_as_arguments`** (`bool`, default: `false`) - Pass the observations to the compiled programs as arguments instead of compiling them in as constants. A catalogue with the same number of observations then reuses the compiled programs (also from `compilation_cache_dir` in a new process) instead of compiling again; the values do not change. Used by `smc-rw`.
 
 **Description:**
 
