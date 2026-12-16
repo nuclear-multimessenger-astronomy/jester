@@ -30,6 +30,7 @@ Next to the files, the `references.bib` tab lists the papers that work with this
 
 The Colab notebook lives at `docs/config_builder/jester_colab.ipynb` in the repository.
 The "Run it on Google Colab" button copies a code cell that writes your files and opens this notebook; pasting that cell over the configuration cell of the notebook is the only manual step.
+The "Notebook cell" tab shows the same cell, so you can also read it and copy it from there.
 The "Download notebook" button instead gives you a copy of the notebook with your files already inside, which you can open in Colab with *File > Upload notebook*.
 
 The defaults are sized for the free Colab GPU: 2000 particles, 10 MCMC steps per tempering level and 200 masses per GW evaluation.

@@ -23,6 +23,7 @@
     "https://nuclear-multimessenger-astronomy.github.io/jester/config_builder/index.html";
   const RUN_DIR = "/content/my_jester_run";
   const MOCK_JSON = "mock_observations.json";
+  const CELL_TAB = "Notebook cell";
 
   // ------------------------------------------------------------------ layout
   // Fields shown in the main panel of each block, in this order. Every other
@@ -648,6 +649,22 @@
     ].join("\n");
   }
 
+  /**
+   * The texts shown in the tabs of "Your files", by tab name: the files of the
+   * run, the Colab cell that writes them, and the BibTeX of the papers to cite.
+   * The last two stay out of buildFiles, so the cell carries only the run files.
+   */
+  function buildTabs(state, data) {
+    const { "config.yaml": config, "prior.prior": prior, ...others } = buildFiles(state, data);
+    return {
+      "config.yaml": config,
+      "prior.prior": prior,
+      [CELL_TAB]: buildSetupCell(state, data),
+      ...others,
+      "references.bib": buildCitations(state, data),
+    };
+  }
+
   function toSource(text) {
     const lines = text.split("\n");
     return lines.map((l, i) => (i < lines.length - 1 ? l + "\n" : l)).filter((l) => l !== "");
@@ -721,12 +738,12 @@
   }
 
   return {
-    COLAB_URL, BUILDER_URL, RUN_DIR, MOCK_JSON, REPO,
+    COLAB_URL, BUILDER_URL, RUN_DIR, MOCK_JSON, CELL_TAB, REPO,
     MAIN_FIELDS, HIDDEN_EOS_FIELDS, LIKELIHOOD_ORDER, METAMODEL_TYPES, PRESETS, KNOWN_RADIO_PULSARS,
     PRIOR_DEFAULTS, PRIOR_INFO,
     defaultState, applyPreset, matchingPreset, defaultGWFlow, chosenGWFlow, priorGroups, splitFields, enabledLikelihoods, likelihoodFitsEOS,
     formatScalar, buildConfigYaml, buildPrior, buildMockJson, buildFiles,
     citationComponents, buildCitations,
-    validate, pythonString, buildSetupCell, buildNotebook,
+    validate, pythonString, buildSetupCell, buildTabs, buildNotebook,
   };
 });
