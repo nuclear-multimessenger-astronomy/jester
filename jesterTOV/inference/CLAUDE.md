@@ -169,6 +169,10 @@ jesterTOV/inference/
 │   ├── likelihood.py    # LikelihoodBase ABC
 │   ├── prior.py         # Prior, CombinePrior, UniformPrior
 │   └── transform.py     # NtoMTransform, BijectiveTransform
+├── citations/           # Config → BibTeX (registry.py, match.py, bibtex.py, references.bib,
+│                        #   fetch_references.py, cli.py = jester_citations). The jester paper is always first.
+│                        #   New EOS/crust/TOV/likelihood/data/sampler → add to registry.CITATIONS, rerun
+│                        #   fetch_references, and mirror new matching logic in builder_core.js citationComponents
 ├── run_inference.py     # Main entry point
 └── cli.py               # Command-line interface
 ```
@@ -429,7 +433,8 @@ Configuration files use YAML with Pydantic validation. See `examples/inference/*
 **Likelihood Types** (defined in `config/schemas/likelihoods.py`, re-exported from `config/schema.py`):
 1. `GWLikelihoodConfig` - Gravitational wave events (pre-sampled)
    - `events`: list of `GWEventConfig` objects — two modes per event:
-     - **Pre-trained flow** (default): set `nf_model_dir` to a trained flow directory, or omit to use a built-in preset
+     - **Pre-trained flow** (default): set `nf_model_dir` to a trained flow directory, or omit to use a built-in preset.
+       Shipped flows and defaults: `data/gw_flows.py` (`GW_FLOWS`); relative `nf_model_dir` falls back to the repo root
      - **From bilby result**: set `from_bilby_result` to a bilby HDF5 path; jester extracts posterior samples and trains a flow automatically via `prepare_gw_flows()` in `run_inference.py`
    - `GWEventConfig` fields: `name` (required), `nf_model_dir`, `from_bilby_result`, `flow_config`, `retrain_flow`
    - `from_bilby_result` and `nf_model_dir` are mutually exclusive; `flow_config`/`retrain_flow` only valid with `from_bilby_result`

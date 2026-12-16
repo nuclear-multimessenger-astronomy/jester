@@ -12,9 +12,9 @@ repos:
     rev: 1.7.1
     hooks:
     - id: nbqa-black
-      exclude: ^(docs/examples/|examples/google_colab/)
+      exclude: ^(docs/examples/|docs/config_builder/)
       additional_dependencies: [ipython==8.12, black]
     - id: nbqa-ruff
-      exclude: ^(docs/examples/|examples/google_colab/)
+      exclude: ^(docs/examples/|docs/config_builder/)
       args: ["--fix", "--ignore=I001"]
       additional_dependencies: [ipython==8.12, ruff]

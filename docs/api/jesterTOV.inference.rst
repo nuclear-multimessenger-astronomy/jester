@@ -22,3 +22,4 @@ Submodules
    jesterTOV.inference.flows
    jesterTOV.inference.result
    jesterTOV.inference.postprocessing
+   jesterTOV.inference.citations

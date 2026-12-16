@@ -13,6 +13,13 @@ from generate_nicer_tables import write_tables  # noqa: E402
 
 write_tables()
 
+# Field defaults, NICER analyses and GW presets for the configuration builder
+# page, read from the inference configuration schema.
+sys.path.insert(0, str(Path(__file__).parent / "config_builder"))
+from generate_builder_data import write_builder_data  # noqa: E402
+
+write_builder_data()
+
 # -- Project information -----------------------------------------------------
 project = "JESTER"
 copyright = "2026, jesterTOV developers"
@@ -43,7 +50,14 @@ bibtex_bibfiles = ["references.bib"]
 bibtex_default_style = "unsrt"
 
 templates_path = ["_templates"]
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "CLAUDE.md"]
+exclude_patterns = [
+    "_build",
+    "Thumbs.db",
+    ".DS_Store",
+    "CLAUDE.md",
+    # The Colab notebook of the configuration builder needs a GPU: not rendered.
+    "config_builder/jester_colab.ipynb",
+]
 
 language = "en"
 
@@ -63,7 +77,7 @@ source_suffix = {
 # -- Options for HTML output -------------------------------------------------
 html_theme = "sphinx_book_theme"
 html_static_path = ["_static"]
-html_css_files = ["style.css"]
+html_css_files = ["style.css", "config_builder/builder.css"]
 
 html_theme_options = {
     "use_fullscreen_button": False,

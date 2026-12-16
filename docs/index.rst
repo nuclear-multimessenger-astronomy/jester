@@ -5,19 +5,17 @@ JESTER documentation
 
 ``jester`` performs fast and accurate Bayesian inference on the neutron star equation of state (EOS) using GPU-accelerated TOV solvers and samplers through ``jax``.
 
-Try it out!
-============
+Try it out - no installation required!
+========================================
 
-.. image:: https://colab.research.google.com/assets/colab-badge.svg
-   :target: https://colab.research.google.com/github/nuclear-multimessenger-astronomy/jester/blob/main/examples/google_colab/GW170817_Google_Colab.ipynb
-   :alt: Open In Colab
+.. raw:: html
 
-Try ``jester`` right away in your browser and infer the neutron star equation of state from GW170817 within 15 minutes — no installation required!
+   <div class="jcb jcb-landing">
+     <a class="jcb-shiny" href="config_builder/index.html"><span class="jcb-shiny-icon">▶</span>Build your own jester run</a>
+   </div>
 
-Want to run locally? Check the installation instructions below.
-
-Do you have your own EOS set, and you just wish to compute their likelihoods according to multimessenger data? Check out the reweighting example in :doc:`examples/inference/reweighting/reweighting`: it only takes 1 minute on a laptop to process 10k samples.
-
+Build your own ``jester`` run: pick an EOS model, the observations you want to analyse and a sampler in the :doc:`configuration builder <config_builder/index>`, and run the result on a Google Colab GPU with one click — no installation required.
+Inferring the neutron star equation of state from GW170817 takes about 15 minutes there.
 
 What's in ``jester``?
 =======================
@@ -69,6 +67,7 @@ Curious for more?
 * Check out the :doc:`examples/eos_tov/eos_tov` to get familiar with using ``jester`` for generating EOSs and solving TOV equations.
 * Get familiar with the Bayesian inference workflow, starting from the :doc:`inference/quickstart` guide.
 * Dive into the code itself in the API reference of :doc:`api/jesterTOV`
+* Do you have your own EOS set, and you just wish to compute their likelihoods according to multimessenger data? Check out the example in :doc:`examples/inference/reweighting/reweighting`: it only takes 1 minute on a laptop to process 10k samples.
 
 Installation
 =============
@@ -129,6 +128,7 @@ Contents
    :maxdepth: 2
    :caption: Bayesian inference guide
 
+   config_builder/index
    inference/quickstart
    inference/yaml_reference
    inference/workflow
@@ -152,6 +152,7 @@ Contents
    developer_guide/adding_new_eos
    developer_guide/adding_new_tov
    developer_guide/adding_new_likelihood
+   developer_guide/adding_new_reference
    developer_guide/documentation_guide
 
 .. toctree::

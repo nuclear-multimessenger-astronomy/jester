@@ -10,8 +10,8 @@ To constrain the EOS, we will use the {ref}`chiral effective field theory (chiEF
 No GPU? No problem! This inference is fast enough to be executed locally on a laptop!
 
 Want to run a more realistic inference (e.g. GW170817) in the cloud without any local setup?
-Try the Google Colab notebook:
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/nuclear-multimessenger-astronomy/jester/blob/main/examples/google_colab/GW170817_Google_Colab.ipynb)
+Build your own run with the {doc}`configuration builder <../config_builder/index>`, or open the Google Colab notebook directly:
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/nuclear-multimessenger-astronomy/jester/blob/main/docs/config_builder/jester_colab.ipynb)
 ```
 
 
@@ -169,10 +169,11 @@ So, what's next?
 For more computationally demanding inferences — such as a full GW170817 analysis — a GPU is strongly recommended.
 If you do not have a GPU available locally, Google Colab provides free T4 GPUs in the browser, making it straightforward to run ``jester`` without any local installation.
 
-A ready-to-run notebook for the GW170817 inference is available in the repository at ``examples/google_colab/GW170817_Google_Colab.ipynb``.
+The easiest way to get there is the {doc}`configuration builder <../config_builder/index>`: pick your options, then press "Run it on Google Colab".
+The notebook it opens lives in the repository at ``docs/config_builder/jester_colab.ipynb``, and runs a reduced GW170817 inference when you do not paste your own configuration.
 Click the badge below to open it directly:
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/nuclear-multimessenger-astronomy/jester/blob/main/examples/google_colab/GW170817_Google_Colab.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/nuclear-multimessenger-astronomy/jester/blob/main/docs/config_builder/jester_colab.ipynb)
 
 The notebook installs ``jester`` inside the Colab environment and runs the GW170817 inference end-to-end, including postprocessing.
 Hyperparameters are reduced relative to the full production settings so the run completes within about 15 minutes on a free T4 GPU.

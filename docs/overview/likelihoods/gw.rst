@@ -77,57 +77,83 @@ GW170817
 
 The table below shows the sets of posterior samples released by the LVK collaboration exist, taken from the following sources:
 
-* P1800370 (GWTC-1 PE release) — `<https://dcc.ligo.org/LIGO-P1800370/public>`_
+* P1800370 (GWTC-1 PE release, :cite:`LIGOScientific:2018mvr`) — `<https://dcc.ligo.org/LIGO-P1800370/public>`_
 * P1800061 (*Properties of the binary neutron star merger GW170817*, :cite:`LIGOScientific:2018hze`) — `<https://dcc.ligo.org/LIGO-P1800061/public>`_
 
 .. list-table::
    :header-rows: 1
-   :widths: 40 20 15 30 10
+   :class: nicer-table
+   :widths: 20 11 13 9 7 40
 
-   * - File
+   * - Samples file
      - Release
      - Waveform
      - Spin prior
      - Samples
+     - Flow directory
+
    * - ``gw170817_low_spin_posterior.npz``
      - P1800061
      - IMRPhenomPv2_NRTidal
      - below 0.05
      - 3,952
+     - .. code-block:: text
+
+          jesterTOV/inference/flows/models/gw_maf/gw170817/gw170817_low_spin
+
    * - ``gw170817_high_spin_posterior.npz``
      - P1800061
      - IMRPhenomPv2_NRTidal
      - below 0.89
      - 9,117
+     - .. code-block:: text
+
+          jesterTOV/inference/flows/models/gw_maf/gw170817/gw170817_high_spin
+
    * - ``gw170817_gwtc1_lowspin_posterior.npz``
-     - P1800370 (GWTC-1)
+     - P1800370 (GWTC-1), **default**
      - IMRPhenomPv2_NRTidal
      - below 0.05
      - 8,078
+     - .. code-block:: text
+
+          jesterTOV/inference/flows/models/gw_maf/gw170817/gw170817_gwtc1_lowspin
+
    * - ``gw170817_gwtc1_highspin_posterior.npz``
      - P1800370 (GWTC-1)
      - IMRPhenomPv2_NRTidal
      - below 0.89
      - 4,041
+     - .. code-block:: text
+
+          jesterTOV/inference/flows/models/gw_maf/gw170817/gw170817_gwtc1_highspin
+
 
 **Independent analyses**
 
-Additionally, we provide support for an independent analysis using the more up-to-date waveform model IMRPhenomXP_NRTidalv3, which was not available at the time of the original LVK releases. This analysis is from Wouters et al. (2025), using a low-spin prior, and can be downloaded here: `<https://github.com/ThibeauWouters/neural_priors/tree/main/final_results/GW170817/bns/default>`_
+Additionally, we provide support for an independent analysis using the more up-to-date waveform model IMRPhenomXP_NRTidalv3, which was not available at the time of the original LVK releases. This analysis is from Ref. :cite:`Wouters:2025csq`, using its default priors (low spin), and can be downloaded here: `<https://github.com/ThibeauWouters/neural_priors/tree/main/final_results/GW170817/bns/default>`_
 
 .. list-table::
    :header-rows: 1
-   :widths: 40 20 15 15 10
+   :class: nicer-table
+   :widths: 20 11 13 9 7 40
 
-   * - File
+   * - Samples file
      - Release
      - Waveform
      - Spin prior
      - Samples
+     - Flow directory
+
    * - ``gw170817_xp_nrtv3.npz``
-     - Wouters et al. (2025)
+     - :cite:`Wouters:2025csq`
      - IMRPhenomXP_NRTidalv3
      - low
      - 23,138
+     - .. code-block:: text
+
+          jesterTOV/inference/flows/models/gw_maf/gw170817/gw170817_xp_nrtv3
+
 
 **Example normalizing flow**
 
@@ -148,82 +174,130 @@ The processed files live in ``jesterTOV/inference/data/gw190425/``. Two sets of 
 Two sets of posteriors are available from the LVK collaboration, taken from the following sources:
 
 * Discovery paper PE release — `<https://dcc.ligo.org/LIGO-P2000026/public>`_
-* Zenodo 6513631 (GWTC-2.1) — `<https://zenodo.org/records/6513631>`_
+* Zenodo 6513631 (GWTC-2.1, :cite:`LIGOScientific:2021usb`) — `<https://zenodo.org/records/6513631>`_
 
 The table below shows the posteriors from the discovery paper. 
 
 .. list-table::
    :header-rows: 1
-   :widths: 42 25 18 15
+   :class: nicer-table
+   :widths: 22 15 10 8 45
 
-   * - File
+   * - Samples file
      - Waveform
      - Spin prior
      - Samples
-   * - ``gw190425_phenompnrt-ls_posterior.npz``
+     - Flow directory
+
+   * - ``gw190425_phenompnrt-ls_posterior.npz`` (**default**)
      - IMRPhenomPv2_NRTidal
      - low spin
      - 46,709
+     - .. code-block:: text
+
+          jesterTOV/inference/flows/models/gw_maf/gw190425/gw190425_phenompnrt_ls
+
    * - ``gw190425_phenompnrt-hs_posterior.npz``
      - IMRPhenomPv2_NRTidal
      - high spin
      - 226,598
+     - .. code-block:: text
+
+          jesterTOV/inference/flows/models/gw_maf/gw190425/gw190425_phenompnrt_hs
+
    * - ``gw190425_phenomdnrt-ls_posterior.npz``
      - IMRPhenomD_NRTidal
      - low spin
      - 53,945
+     - .. code-block:: text
+
+          jesterTOV/inference/flows/models/gw_maf/gw190425/gw190425_phenomdnrt_ls
+
    * - ``gw190425_phenomdnrt-hs_posterior.npz``
      - IMRPhenomD_NRTidal
      - high spin
      - 58,713
+     - .. code-block:: text
+
+          jesterTOV/inference/flows/models/gw_maf/gw190425/gw190425_phenomdnrt_hs
+
    * - ``gw190425_taylorf2-ls_posterior.npz``
      - TaylorF2
      - low spin
      - 23,364
+     - .. code-block:: text
+
+          jesterTOV/inference/flows/models/gw_maf/gw190425/gw190425_taylorf2_ls
+
    * - ``gw190425_taylorf2-hs_posterior.npz``
      - TaylorF2
      - high spin
      - 28,025
+     - .. code-block:: text
+
+          jesterTOV/inference/flows/models/gw_maf/gw190425/gw190425_taylorf2_hs
+
 
 The table below shows the posteriors from the GWTC-2.1 release. (For details, refer to the Zenodo record and paper).
 
 .. list-table::
    :header-rows: 1
-   :widths: 60 25 15
+   :class: nicer-table
+   :widths: 15 15 70
 
-   * - File
-     - Waveform
+   * - Waveform
      - Variant
-   * - ``gw190425_gwtc2p1_mixed_cosmo_imrphenompv2_nrtidal_highspin_posterior.npz``
-     - IMRPhenomPv2_NRTidal
+     - Flow directory
+
+   * - IMRPhenomPv2_NRTidal
      - cosmo / high-spin
-   * - ``gw190425_gwtc2p1_mixed_cosmo_imrphenompv2_nrtidal_lowspin_posterior.npz``
-     - IMRPhenomPv2_NRTidal
+     - .. code-block:: text
+
+          jesterTOV/inference/flows/models/gw_maf/gw190425/gw190425_gwtc2p1_mixed_cosmo_imrphenompv2_nrtidal_highspin
+
+   * - IMRPhenomPv2_NRTidal
      - cosmo / low-spin
-   * - ``gw190425_gwtc2p1_mixed_nocosmo_imrphenompv2_nrtidal_highspin_posterior.npz``
-     - IMRPhenomPv2_NRTidal
+     - .. code-block:: text
+
+          jesterTOV/inference/flows/models/gw_maf/gw190425/gw190425_gwtc2p1_mixed_cosmo_imrphenompv2_nrtidal_lowspin
+
+   * - IMRPhenomPv2_NRTidal
      - nocosmo / high-spin
-   * - ``gw190425_gwtc2p1_mixed_nocosmo_imrphenompv2_nrtidal_lowspin_posterior.npz``
-     - IMRPhenomPv2_NRTidal
+     - .. code-block:: text
+
+          jesterTOV/inference/flows/models/gw_maf/gw190425/gw190425_gwtc2p1_mixed_nocosmo_imrphenompv2_nrtidal_highspin
+
+   * - IMRPhenomPv2_NRTidal
      - nocosmo / low-spin
+     - .. code-block:: text
+
+          jesterTOV/inference/flows/models/gw_maf/gw190425/gw190425_gwtc2p1_mixed_nocosmo_imrphenompv2_nrtidal_lowspin
+
 
 
 **Independent analyses** 
 
-Additionally, we provide support for an independent analysis using the more up-to-date waveform model IMRPhenomXP_NRTidalv3, which was not available at the time of the original LVK releases. This analysis is from Wouters et al. (2025), using a low-spin prior, and can be downloaded here: `<https://github.com/ThibeauWouters/neural_priors/tree/main/final_results/GW190425/bns/default>`_
+Additionally, we provide support for an independent analysis using the more up-to-date waveform model IMRPhenomXP_NRTidalv3, which was not available at the time of the original LVK releases. This analysis is from Ref. :cite:`Wouters:2025csq`, using its default priors (low spin), and can be downloaded here: `<https://github.com/ThibeauWouters/neural_priors/tree/main/final_results/GW190425/bns/default>`_
 
 .. list-table::
    :header-rows: 1
-   :widths: 42 25 18 15
+   :class: nicer-table
+   :widths: 22 15 10 8 45
 
-   * - File
+   * - Samples file
      - Waveform
      - Spin prior
      - Samples
+     - Flow directory
+
    * - ``gw190425_xp_nrtv3.npz``
      - IMRPhenomXP_NRTidalv3
      - low
      - 25,715
+     - .. code-block:: text
+
+          jesterTOV/inference/flows/models/gw_maf/gw190425/gw190425_xp_nrtv3
+
   
 **Example normalizing flow**
 
@@ -240,19 +314,28 @@ Below, we show another example extracted posterior samples on the source-frame m
 Trained flows
 -------------
 
-Normalizing flows for all datasets listed above have already been trained and are shipped with JESTER — no separate training step is required. The trained models live under ``jesterTOV/inference/flows/models/gw_maf/gw170817/`` and ``jesterTOV/inference/flows/models/gw_maf/gw190425/``, with one subdirectory per dataset. When you use the :class:`~jesterTOV.inference.likelihoods.gw.GWLikelihood` without specifying a ``model_dir``, JESTER automatically loads a sensible default for each event. The defaults are:
+Normalizing flows for all datasets listed above have already been trained and are shipped with JESTER, so no separate training step is required.
+Each flow lives in its own directory under ``jesterTOV/inference/flows/models/gw_maf/``, listed in the last column of the tables above.
+If a configuration gives no ``nf_model_dir`` for an event, JESTER loads the default flow of that event:
 
 * **GW170817**: the GWTC-1 low-spin posterior (``gw170817_gwtc1_lowspin``), based on IMRPhenomPv2_NRTidal with a spin prior below 0.05.
 * **GW190425**: the discovery-paper low-spin posterior (``gw190425_phenompnrt_ls``), based on IMRPhenomPv2_NRTidal with a low-spin prior.
 
-You can override the default by passing the path to any of the trained subdirectories via the ``nf_model_dir`` argument (see :doc:`../../inference/analyze_bns`), allowing you to switch datasets or spin priors without any retraining.
+To use another flow, copy its directory from the tables above into the ``nf_model_dir`` field of the event.
+Relative paths are looked up first in the working directory and then in the root of the JESTER repository, so these paths work from any directory:
 
-The default model directories are: set in ``jester/jesterTOV/inference/likelihoods/factory.py``::
+.. code-block:: yaml
 
-  GW_EVENT_PRESETS = {
-      "GW170817": "flows/models/gw_maf/gw170817/gw170817_gwtc1_lowspin",
-      "GW190425": "flows/models/gw_maf/gw190425/gw190425_phenompnrt_ls",
-  }
+   likelihoods:
+     - type: gw
+       events:
+         - name: GW170817
+           nf_model_dir: jesterTOV/inference/flows/models/gw_maf/gw170817/gw170817_xp_nrtv3
+         - name: GW190425
+           nf_model_dir: jesterTOV/inference/flows/models/gw_maf/gw190425/gw190425_xp_nrtv3
+
+The :ref:`configuration builder <config-builder>` offers the same choice for each event.
+The flows, their defaults and the paper behind each one are registered in ``jesterTOV/inference/data/gw_flows.py``, from which ``jester_citations`` also picks the papers to cite for the chosen flow.
 
 Need more information? Check out:
 

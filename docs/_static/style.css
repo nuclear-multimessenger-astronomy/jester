@@ -73,3 +73,12 @@ table.nicer-table td div.highlight {
 table.nicer-table td {
   vertical-align: middle;
 }
+
+/* Centered one-line command, e.g. jester_citations on the citing page */
+div.centered-command {
+  display: flex;
+  justify-content: center;
+}
+div.centered-command div.highlight pre {
+  padding-right: 3em;
+}

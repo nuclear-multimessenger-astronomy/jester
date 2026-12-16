@@ -36,6 +36,7 @@ This file provides guidance to Claude Code when working with the JESTER reposito
 - **Adding a new EOS model**: See `docs/developer_guide/adding_new_eos.md` for complete checklist (EOS class, schema updates, factory registration, tests, documentation)
 - **Adding a new TOV solver**: See `docs/developer_guide/adding_new_tov.md` for complete checklist (solver class, schema updates, factory registration, tests, documentation)
 - **Adding a new likelihood**: See `docs/developer_guide/adding_new_likelihood.md` for complete checklist (likelihood class, data loading, schema updates, factory registration, tests, documentation)
+- **Adding a new reference**: See `docs/developer_guide/adding_new_reference.md` (citation registry, `fetch_references`, builder mirror, tests)
 
 These guides ensure all integration points are covered (configuration schema, transform factory, parameter validation, tests, and documentation).
 
@@ -199,6 +200,7 @@ value = array.item()  # type: ignore[union-attr]
   - `flows/` - Normalizing flow utilities for GW likelihoods; includes `bilby_extract.py` for extracting posteriors from bilby HDF5 results
   - `data/` - Data loading and caching
   - `samplers/` - SMC (random walk), Nested Sampling, EOS reweighting backends
+  - `citations/` - Config → citations: registry of INSPIRE-HEP keys, shipped `references.bib`, `jester_citations` CLI
   - `run_inference.py` - Main orchestration
   - `result.py` - HDF5 result storage
 
@@ -248,7 +250,20 @@ uv run run_jester_inference config.yaml
 
 # Extract GW posterior samples from a bilby result file (no bilby install needed)
 uv run jester_extract_gw_posterior_bilby result.hdf5 --output posterior.npz
+
+# BibTeX of every paper a configuration should cite (jester paper first)
+uv run jester_citations config.yaml --output citations.bib
 ```
+
+**Citations** (`jesterTOV/inference/citations/`): `registry.py` maps config components (`eos:metamodel_cse`, `crust:DH`,
+`radio:J0740+6620`, `nicer:j0437/stammler`, `gw:GW170817`, `sampler:smc-rw`, ...) to INSPIRE-HEP keys with a reason each;
+`references.bib` holds their BibTeX, written by `fetch_references.py` (the only part that goes online). When adding an
+EOS, crust, TOV solver, likelihood, data set or sampler, add its citations to the registry and rerun
+`uv run python -m jesterTOV.inference.citations.fetch_references`. `match.py::config_components` is mirrored by
+`citationComponents` in `docs/_static/config_builder/builder_core.js`; keep both in step. GW citations depend on the flow:
+the shipped GW flows, their defaults (`GW_EVENT_PRESETS` is derived from them) and the paper behind each are in
+`jesterTOV/inference/data/gw_flows.py` (`GW_FLOWS`), components `gw:<EVENT>` (discovery) and `gw:<EVENT>/<flow dir>`.
+The builder lets users pick any shipped flow per event; `nf_model_dir` paths fall back to the repo root like NICER.
 
 ### Check PR Status
 
@@ -311,6 +326,8 @@ uv run pytest tests/
 - They also render into the documentation website via `nbsphinx`
 - Add new notebooks here to showcase basic functionality; they are picked up automatically
 - See `CONTRIBUTING.md` → "Jupyter Notebooks" for the full workflow
+
+**Configuration builder** (`docs/config_builder/`): an interactive docs page, linked from the landing page, that writes `config.yaml` and `prior.prior` and opens them in Google Colab (`docs/config_builder/jester_colab.ipynb`, which replaced `examples/google_colab/`). Defaults come from the Pydantic schemas at docs build time; new likelihood/EOS/TOV/sampler types must be added to `docs/_static/config_builder/builder_ui.js` and `builder_core.js` by hand. See `docs/CLAUDE.md`.
 
 **CI/CD Test Dependencies**:
 - LaTeX packages (texlive-latex-base, texlive-latex-extra, dvipng, cm-super) for matplotlib plotting tests
