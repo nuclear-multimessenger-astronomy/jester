@@ -12,16 +12,23 @@ the builder tests compare their output on every builder scenario.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import PurePosixPath
+from math import isclose
+from pathlib import Path
 
-from jesterTOV.inference.citations.registry import CITATIONS, NOTES
+from jesterTOV.inference.citations.registry import (
+    CITATIONS,
+    NOTES,
+    RADIO_MEASUREMENTS,
+)
 from jesterTOV.inference.config.schema import InferenceConfig
 from jesterTOV.inference.data.gw_flows import GWFlow, default_gw_flow, find_gw_flow
+from jesterTOV.inference.data.nicer_analyses import NICER_ANALYSES
+from jesterTOV.inference.data.repo_paths import REPO_ROOT, is_shipped_dir
 
-#: Default chiEFT band files, relative to the jesterTOV/inference directory.
+#: Default chiEFT band files, relative to the repository root.
 DEFAULT_CHIEFT_FILES: dict[str, str] = {
-    "low_filename": "data/chiEFT/2402.04172/low.dat",
-    "high_filename": "data/chiEFT/2402.04172/high.dat",
+    "low_filename": "jesterTOV/inference/data/chiEFT/2402.04172/low.dat",
+    "high_filename": "jesterTOV/inference/data/chiEFT/2402.04172/high.dat",
 }
 
 
@@ -49,9 +56,18 @@ def crust_component(crust_name: str) -> str:
     return f"crust:{crust_name}"
 
 
-def _nicer_component(model_dir: str) -> str:
-    parts = PurePosixPath(model_dir.replace("\\", "/")).parts
-    return "nicer:" + "/".join(parts[-2:])
+def _nicer_component(model_dir: str) -> str | None:
+    """Component of the shipped NICER analysis in ``model_dir``, if it is one."""
+    for analysis in NICER_ANALYSES:
+        if is_shipped_dir(model_dir, analysis.relative_model_dir):
+            return f"nicer:{analysis.key}"
+    return None
+
+
+def _is_registered_measurement(name: str, mass_mean: float, mass_std: float) -> bool:
+    """Whether the cited papers of a radio pulsar report this mass."""
+    mean, std = RADIO_MEASUREMENTS[name]
+    return isclose(mass_mean, mean) and isclose(mass_std, std)
 
 
 def _gw_components(
@@ -82,7 +98,10 @@ def _gw_components(
 
 
 def _is_default_chieft_file(path: str | None, which: str) -> bool:
-    return path is None or path.replace("\\", "/").endswith(DEFAULT_CHIEFT_FILES[which])
+    """Whether the chiEFT likelihood loads the shipped band file from ``path``."""
+    if path is None:
+        return True
+    return Path(path).resolve() == (REPO_ROOT / DEFAULT_CHIEFT_FILES[which]).resolve()
 
 
 def config_components(config: InferenceConfig) -> tuple[list[str], list[str]]:
@@ -131,17 +150,21 @@ def config_components(config: InferenceConfig) -> tuple[list[str], list[str]]:
         elif lk.type == "radio":
             for pulsar in lk.pulsars:
                 name = str(pulsar["name"]).strip()
-                if f"radio:{name}" in CITATIONS:
-                    components.append(f"radio:{name}")
-                else:
+                if f"radio:{name}" not in CITATIONS:
                     notes.append(NOTES["radio"].format(name=name))
+                elif not _is_registered_measurement(
+                    name, float(pulsar["mass_mean"]), float(pulsar["mass_std"])
+                ):
+                    notes.append(NOTES["radio_mass"].format(name=name))
+                else:
+                    components.append(f"radio:{name}")
         elif lk.type == "nicer":
             for pulsar in lk.pulsars:
                 for key in ("amsterdam_model_dir", "maryland_model_dir"):
                     if key not in pulsar:
                         continue
                     component = _nicer_component(pulsar[key])
-                    if component in CITATIONS:
+                    if component is not None:
                         components.append(component)
                     else:
                         notes.append(

@@ -239,11 +239,11 @@ def test_the_default_gw170817_flow_cites_gwtc1_and_not_the_reanalysis():
 @pytest.mark.parametrize("event", ["GW170817", "GW190425"])
 @pytest.mark.parametrize("absolute", [False, True])
 def test_the_xp_nrtv3_flow_cites_the_reanalysis_and_its_waveform(event, absolute):
-    from jesterTOV.inference.likelihoods.nicer import _REPO_ROOT
+    from jesterTOV.inference.data.repo_paths import REPO_ROOT
 
     model_dir = f"jesterTOV/inference/flows/models/gw_maf/{event.lower()}/{event.lower()}_xp_nrtv3"
     if absolute:
-        model_dir = str(_REPO_ROOT / model_dir)
+        model_dir = str(REPO_ROOT / model_dir)
     report = collect_citations(
         make_config(likelihoods=[_gw({"name": event, "nf_model_dir": model_dir})])
     )
@@ -270,11 +270,11 @@ def test_a_gwtc2p1_flow_of_gw190425_cites_gwtc2p1():
 
 def test_every_shipped_gw_flow_is_registered_and_cited():
     from jesterTOV.inference.data.gw_flows import GW_FLOWS
-    from jesterTOV.inference.likelihoods.nicer import _REPO_ROOT
+    from jesterTOV.inference.data.repo_paths import REPO_ROOT
 
     on_disk = {
-        str(p.relative_to(_REPO_ROOT))
-        for p in (_REPO_ROOT / "jesterTOV/inference/flows/models/gw_maf").glob("*/*")
+        str(p.relative_to(REPO_ROOT))
+        for p in (REPO_ROOT / "jesterTOV/inference/flows/models/gw_maf").glob("*/*")
         if (p / "flow_weights.eqx").exists()
     }
     registered = {flow.relative_model_dir for flow in GW_FLOWS}
@@ -287,8 +287,10 @@ def test_each_gw_event_has_exactly_one_default_flow_matching_the_factory():
     from jesterTOV.inference.data.gw_flows import GW_FLOWS
     from jesterTOV.inference.likelihoods.factory import GW_EVENT_PRESETS
 
+    # Count before building the dictionary, which would hide a second default.
+    default_events = [f.event for f in GW_FLOWS if f.default]
+    assert sorted(default_events) == sorted({f.event for f in GW_FLOWS})
     defaults = {f.event: f for f in GW_FLOWS if f.default}
-    assert sorted(defaults) == sorted({f.event for f in GW_FLOWS})
     for event, flow in defaults.items():
         assert GW_EVENT_PRESETS[event].endswith(flow.name)
 
@@ -350,6 +352,95 @@ def test_the_default_chieft_files_count_as_the_default_band():
     )
     assert "Tews:2018kmu" in [e.key for e in report.entries]
     assert report.notes == []
+
+
+def _radio(name, mass_mean, mass_std):
+    pulsar = {"name": name, "mass_mean": mass_mean, "mass_std": mass_std}
+    return {"type": "radio", "enabled": True, "pulsars": [pulsar]}
+
+
+@pytest.mark.parametrize(
+    "name, mass_mean, mass_std, key",
+    [
+        ("J1614-2230", 1.937, 0.014, "Shamohammadi:2022ttx"),
+        ("J0740+6620", 2.08, 0.07, "Fonseca:2021wxt"),
+    ],
+)
+def test_a_radio_paper_is_cited_only_for_its_own_measurement(
+    name, mass_mean, mass_std, key
+):
+    report = collect_citations(
+        make_config(likelihoods=[_radio(name, mass_mean, mass_std)])
+    )
+    assert key in [e.key for e in report.entries]
+    assert report.notes == []
+
+    for other in [(mass_mean - 0.2, mass_std), (mass_mean, 2 * mass_std)]:
+        report = collect_citations(make_config(likelihoods=[_radio(name, *other)]))
+        assert key not in [e.key for e in report.entries]
+        assert len(report.notes) == 1 and name in report.notes[0]
+
+
+def test_every_registered_radio_pulsar_has_a_measurement():
+    from jesterTOV.inference.citations.registry import RADIO_MEASUREMENTS
+
+    pulsars = {c.removeprefix("radio:") for c in CITATIONS if c.startswith("radio:")}
+    assert pulsars == set(RADIO_MEASUREMENTS)
+
+
+def test_a_custom_flow_named_like_a_shipped_one_gives_a_note(tmp_path):
+    nicer_dir = tmp_path / "j0437" / "stammler"
+    gw_dir = tmp_path / "gw170817" / "gw170817_xp_nrtv3"
+    nicer_dir.mkdir(parents=True)
+    gw_dir.mkdir(parents=True)
+    nicer = {
+        "type": "nicer",
+        "enabled": True,
+        "pulsars": [{"name": "J0437", "amsterdam_model_dir": str(nicer_dir)}],
+    }
+    gw = _gw({"name": "GW170817", "nf_model_dir": str(gw_dir)})
+    report = collect_citations(make_config(likelihoods=[nicer, gw]))
+    keys = [e.key for e in report.entries]
+    assert "Stammler:2026xaq" not in keys
+    assert "Wouters:2025csq" not in keys
+    assert len(report.notes) == 2
+
+
+def test_shipped_flows_are_recognized_from_any_directory(tmp_path, monkeypatch):
+    from jesterTOV.inference.data.gw_flows import GW_FLOWS, find_gw_flow
+
+    monkeypatch.chdir(tmp_path)
+    for flow in GW_FLOWS:
+        assert find_gw_flow(flow.relative_model_dir) == flow
+    for analysis in NICER_ANALYSES:
+        for model_dir in (analysis.relative_model_dir, str(analysis.model_dir)):
+            pulsar = {"name": "J0000", "amsterdam_model_dir": model_dir}
+            nicer = {"type": "nicer", "enabled": True, "pulsars": [pulsar]}
+            report = collect_citations(make_config(likelihoods=[nicer]))
+            assert analysis.inspire_texkey in [e.key for e in report.entries]
+            assert report.notes == []
+
+
+def test_the_chieft_band_is_identified_by_file_and_not_by_name(tmp_path, monkeypatch):
+    from jesterTOV.inference.data.repo_paths import REPO_ROOT
+
+    def notes(low, high):
+        chieft = {
+            "type": "chieft",
+            "enabled": True,
+            "low_filename": str(low),
+            "high_filename": str(high),
+        }
+        return collect_citations(make_config(likelihoods=[chieft])).notes
+
+    custom = tmp_path / "data/chiEFT/2402.04172"
+    custom.mkdir(parents=True)
+    assert len(notes(custom / "low.dat", custom / "high.dat")) == 1
+
+    shipped = REPO_ROOT / "jesterTOV/inference/data/chiEFT/2402.04172"
+    assert notes(shipped / "low.dat", shipped / "high.dat") == []
+    monkeypatch.chdir(shipped)
+    assert notes("low.dat", "high.dat") == []
 
 
 def test_disabled_likelihoods_are_not_cited():

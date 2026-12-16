@@ -35,7 +35,7 @@
     constraints_tov: ["TOV failures", "Rejects EOSs for which the TOV solver fails.", "inference/yaml_reference.html"],
     constraints_esym: ["Symmetry energy", "Rejects metamodels with a negative symmetry energy. Metamodel EOSs only.", "inference/yaml_reference.html"],
     constraints_gamma: ["Spectral bounds", "Keeps the adiabatic index of the spectral EOS within [0.6, 4.5]. Spectral EOS only.", "inference/yaml_reference.html"],
-    chieft: ["Chiral EFT", "Pressure band of chiral effective field theory at low densities.", "overview/likelihoods/chieft.html"],
+    chieft: ["Chiral EFT", "Pressure band of chiral effective field theory at low densities. CSE metamodel EOSs only.", "overview/likelihoods/chieft.html"],
     radio: ["Radio timing", "Gaussian mass measurements of heavy pulsars bound the maximum mass.", "overview/likelihoods/radio.html"],
     nicer: ["NICER", "Mass-radius posteriors from X-ray pulse-profile modelling.", "overview/likelihoods/nicer.html"],
     gw: ["Gravitational waves", "Tidal deformabilities of binary neutron star mergers.", "overview/likelihoods/gw.html"],
@@ -197,12 +197,14 @@
     const label = h("label", { for: id }, h("code", {}, name));
     let input;
     const changed = () => wrap.classList.toggle("jcb-changed", values[name] !== def);
+    // The whitened spectral coefficients have their own prior section.
+    const refresh = () => { changed(); if (name === "reparametrized") renderPrior(); update(); };
 
     if (field.kind === "bool") {
       input = h("input", { id, type: "checkbox", class: "jcb-switch" });
       input.checked = Boolean(values[name]);
-      input.addEventListener("change", () => { values[name] = input.checked; changed(); update(); });
-      reset.addEventListener("click", () => { values[name] = def; input.checked = Boolean(def); changed(); update(); });
+      input.addEventListener("change", () => { values[name] = input.checked; refresh(); });
+      reset.addEventListener("click", () => { values[name] = def; input.checked = Boolean(def); refresh(); });
     } else if (field.kind === "enum" || name === "crust_name") {
       const options = name === "crust_name" ? data.crusts : field.options;
       input = h("select", { id }, options.map((o) => h("option", { value: o }, o)));
@@ -271,7 +273,11 @@
 
   function replace(id, el) {
     const old = document.getElementById(id);
-    if (old) old.replaceWith(el);
+    if (old) {
+      // The new inputs show the last valid values, so the errors of the old ones are gone.
+      for (const input of old.querySelectorAll(".jcb-invalid")) invalid.delete(input.id);
+      old.replaceWith(el);
+    }
     return el;
   }
 
@@ -282,11 +288,22 @@
       fieldGrid("general", data.general, state.general, DEFAULTS.general, core.MAIN_FIELDS.general)));
   }
 
+  function pickEOS(type) {
+    state.eos.type = type;
+    // chiEFT is on by default, but fails without the break density of a CSE metamodel.
+    const chieft = state.likelihoods.chieft;
+    if (chieft.enabled && !core.likelihoodFitsEOS("chieft", type)) {
+      chieft.enabled = false;
+      toast(`Switched off chiEFT: it does not work with the ${EOS_INFO[type][0]} EOS`);
+    }
+    renderEOS(); renderLikelihoods(); renderPrior(); update();
+  }
+
   function renderEOS() {
     const type = state.eos.type;
     return replace("jcb-eos", step(2, "eos", "Equation of state",
       "How the EOS is parametrized. Its parameters get their priors in step 7.",
-      typeTiles("eos", EOS_INFO, type, (t) => { state.eos.type = t; renderEOS(); renderLikelihoods(); renderPrior(); update(); }),
+      typeTiles("eos", EOS_INFO, type, pickEOS),
       h("h3", {}, `${EOS_INFO[type][0]} settings`),
       fieldGrid(`eos-${type}`, data.eos[type], state.eos.values[type], DEFAULTS.eos.values[type],
         core.MAIN_FIELDS.eos[type], core.HIDDEN_EOS_FIELDS[type] || [])));
@@ -325,8 +342,7 @@
     const [title, text, path] = LIKELIHOOD_INFO[type];
     const L = state.likelihoods[type];
     const eos = state.eos.type;
-    const incompatible = (type === "constraints_esym" && !core.METAMODEL_TYPES.includes(eos)) ||
-      (type === "constraints_gamma" && eos !== "spectral");
+    const incompatible = !core.likelihoodFitsEOS(type, eos);
     return toggleCard({
       id: `lk-${type}-on`, title, subtitle: type, info: text, path,
       on: L.enabled, disabled: incompatible && !L.enabled,
@@ -337,8 +353,8 @@
   }
 
   function numberCell(obj, key, kind, label) {
-    const input = h("input", { type: "text", inputmode: kind === "str" ? null : "decimal", "aria-label": label, value: shown(obj[key]) });
     const id = `cell-${Math.random().toString(36).slice(2)}`;
+    const input = h("input", { id, type: "text", inputmode: kind === "str" ? null : "decimal", "aria-label": label, value: shown(obj[key]) });
     input.addEventListener("input", () => {
       if (kind === "str") { obj[key] = input.value; update(); return; }
       const r = parseInput(input.value, { kind });
@@ -529,9 +545,10 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function copyText(text) {
-    // execCommand is synchronous, so it still runs inside the click and before
-    // a new tab takes the focus. The async API is the fallback.
+  /** Copy text; resolves to whether it worked. */
+  async function copyText(text) {
+    // execCommand runs before the first await, so still inside the click and
+    // before a new tab takes the focus. The async API is the fallback.
     const area = h("textarea", { style: "position:fixed;top:-1000px;opacity:0", readonly: true });
     area.value = text;
     document.body.appendChild(area);
@@ -539,11 +556,9 @@
     let ok = false;
     try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
     area.remove();
-    if (!ok && navigator.clipboard) {
-      navigator.clipboard.writeText(text).catch(() => {});
-      ok = true;
-    }
-    return ok;
+    if (ok) return true;
+    if (!navigator.clipboard) return false;
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) { return false; }
   }
 
   function toast(message) {
@@ -572,7 +587,7 @@
       h("div", { class: "jcb-tabs", role: "tablist", id: "jcb-tabs" }),
       h("div", { class: "jcb-code" },
         h("div", { class: "jcb-code-actions" },
-          h("button", { type: "button", class: "jcb-btn-small", onclick: () => { if (copyText(shownFiles()[activeTab])) toast(`Copied ${activeTab}`); } }, "Copy"),
+          h("button", { type: "button", class: "jcb-btn-small", onclick: copyActiveFile }, "Copy"),
           h("button", { type: "button", class: "jcb-btn-small", onclick: () => download(activeTab, shownFiles()[activeTab]) }, "Download")),
         h("pre", {}, h("code", { id: "jcb-code" }))),
       h("p", { class: "jcb-muted", id: "jcb-bib-note", hidden: true },
@@ -587,10 +602,17 @@
     return replace("jcb-output", root);
   }
 
-  function openColab() {
-    const ok = copyText(core.buildSetupCell(state, data));
+  async function copyActiveFile() {
+    const name = activeTab;
+    const ok = await copyText(shownFiles()[name]);
+    toast(ok ? `Copied ${name}` : `Could not copy ${name}: download it instead.`);
+  }
+
+  async function openColab() {
+    const copied = copyText(core.buildSetupCell(state, data));
+    // Open the tab before waiting, or the browser blocks it as a pop-up.
     window.open(core.COLAB_URL, "_blank", "noopener");
-    toast(ok ? "Copied! In Colab, paste it over cell 2, \"Your configuration\"." : "Could not copy: download the notebook instead.");
+    toast(await copied ? "Copied! In Colab, paste it over cell 2, \"Your configuration\"." : "Could not copy: download the notebook instead.");
   }
 
   function update() {

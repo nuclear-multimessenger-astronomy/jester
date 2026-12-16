@@ -23,9 +23,10 @@ from .combined import CombinedLikelihood, ZeroLikelihood
 from . import gw as gw_module
 from .gw import GWLikelihood, StackedGWLikelihood
 from jesterTOV.inference.base.likelihood import LikelihoodBase
+from jesterTOV.inference.data.repo_paths import resolve_repo_path
 from jesterTOV.inference.flows.batched import supports_batched_log_prob
 from jesterTOV.inference.flows.flow import Flow
-from .nicer import NICERLikelihood, _resolve_repo_path
+from .nicer import NICERLikelihood
 from jesterTOV.inference.data.gw_flows import GW_FLOWS
 from .radio import RadioTimingLikelihood
 from .chieft import ChiEFTLikelihood
@@ -78,7 +79,7 @@ def get_gw_model_dir(event: GWEventConfig) -> str:
     # flow reports the missing directory.
     if event.nf_model_dir:
         try:
-            return _resolve_repo_path(event.nf_model_dir, "GW flow directory")
+            return resolve_repo_path(event.nf_model_dir, "GW flow directory")
         except FileNotFoundError:
             return str(Path(event.nf_model_dir).resolve())
 

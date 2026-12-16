@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+from jesterTOV.inference.data.repo_paths import is_shipped_dir
+
 #: Directory of the GW flows, relative to the root of the jester repository.
 GW_FLOW_ROOT: str = "jesterTOV/inference/flows/models/gw_maf"
 
@@ -96,14 +98,11 @@ def default_gw_flow(event: str) -> GWFlow:
 
 
 def find_gw_flow(model_dir: str) -> GWFlow | None:
-    """Shipped flow whose directory ``model_dir`` points to, or ``None``.
+    """Shipped flow that a configuration loads from ``model_dir``, or ``None``.
 
-    The match uses the last two parts of the path (``<event>/<name>``), so it
-    works for absolute paths as well as paths relative to the repository root.
+    A custom directory that is only named like a shipped flow gives ``None``.
     """
-    parts = model_dir.replace("\\", "/").rstrip("/").split("/")
-    tail = "/".join(parts[-2:])
     for flow in GW_FLOWS:
-        if flow.relative_model_dir.endswith("/" + tail):
+        if is_shipped_dir(model_dir, flow.relative_model_dir):
             return flow
     return None

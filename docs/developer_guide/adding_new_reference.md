@@ -22,6 +22,10 @@ For a paper or code that is not on INSPIRE-HEP, add its BibTeX to `MANUAL_BIBTEX
 Two kinds of data are registered elsewhere, and their references follow from there.
 A NICER analysis is a `NICERAnalysis` in `jesterTOV/inference/data/nicer_analyses.py`, with the INSPIRE-HEP key of its paper and its Zenodo record.
 A GW flow is a `GWFlow` in `jesterTOV/inference/data/gw_flows.py`, with the INSPIRE-HEP key of the paper that released its posterior samples.
+If no other flow uses that paper yet, also add its key and the reason for citing it to `_GW_SAMPLE_REASONS` in `registry.py`, otherwise the registry cannot be imported.
+
+A radio pulsar needs one more entry: `RADIO_MEASUREMENTS` in `registry.py` holds the mass that the cited papers report.
+A configuration with another mass for the same pulsar gets a note instead of these papers.
 
 ## Step 2: Fetch the BibTeX
 

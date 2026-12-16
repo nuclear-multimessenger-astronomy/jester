@@ -79,6 +79,14 @@
     "chieft", "radio", "nicer", "gw", "mock_mr", "zero",
   ];
   const METAMODEL_TYPES = ["metamodel", "metamodel_cse", "metamodel_peak_cse"];
+  // The EOS types that some likelihoods are limited to. chiEFT integrates up to
+  // nbreak, which only the CSE metamodels have.
+  const LIKELIHOOD_EOS_TYPES = {
+    constraints_esym: METAMODEL_TYPES,
+    constraints_gamma: ["spectral"],
+    chieft: ["metamodel_cse", "metamodel_peak_cse"],
+  };
+  const likelihoodFitsEOS = (type, eos) => !(type in LIKELIHOOD_EOS_TYPES) || LIKELIHOOD_EOS_TYPES[type].includes(eos);
 
   // Builder defaults that differ from the schema defaults. They are sized for
   // the free Colab GPU: fewer particles and fewer masses per GW evaluation
@@ -303,7 +311,9 @@
 
   // ------------------------------------------------------------------ formatting
   const YAML_RESERVED = /^(true|false|yes|no|on|off|y|n|null|~)$/i;
-  const NUMBER_LIKE = /^[-+]?(\d[\d_]*)?\.?\d*([eE][-+]?\d+)?$|^[-+]?\.(inf|nan)$/i;
+  // Strings that may stay unquoted. They start with a letter, "_", "/", "./" or "../", because
+  // YAML can read what starts with a digit, sign or dot as a number or date (2026-12-12, 0x10).
+  const PLAIN_STRING = /^(?:[A-Za-z_]|\.{0,2}\/)[A-Za-z0-9_./+-]*$/;
 
   function formatFloat(v) {
     const abs = Math.abs(v);
@@ -321,8 +331,7 @@
     if (kind === "int") return String(Math.trunc(value));
     if (kind === "float") return formatFloat(value);
     const s = String(value);
-    const plain = /^[A-Za-z0-9_./][A-Za-z0-9_./+-]*$/.test(s);
-    if (s === "" || !plain || YAML_RESERVED.test(s) || NUMBER_LIKE.test(s)) return JSON.stringify(s);
+    if (!PLAIN_STRING.test(s) || YAML_RESERVED.test(s)) return JSON.stringify(s);
     return s;
   }
 
@@ -494,18 +503,25 @@
     for (const type of enabledLikelihoods(state)) {
       components.push(`likelihood:${type}`);
       if (type === "chieft") {
+        // match.py compares resolved files. A browser cannot, so only the path
+        // relative to the repository root counts as the shipped band here.
         const isDefault = (which) => {
           const v = L.chieft.values[which];
           return v === null || v === undefined || v === "" ||
-            String(v).replace(/\\/g, "/").endsWith(C.default_chieft_files[which]);
+            String(v).replace(/^\.\//, "") === C.default_chieft_files[which];
         };
         if (isDefault("low_filename") && isDefault("high_filename")) components.push("chieft:default_band");
         else notes.push(C.notes.chieft);
       } else if (type === "radio") {
         for (const p of L.radio.pulsars) {
           const name = String(p.name).trim();
-          if (known(`radio:${name}`)) components.push(`radio:${name}`);
-          else notes.push(fill(C.notes.radio, { name }));
+          if (!known(`radio:${name}`)) {
+            notes.push(fill(C.notes.radio, { name }));
+            continue;
+          }
+          const [mean, std] = C.radio_measurements[name];
+          if (sameValue(p.mass_mean, mean) && sameValue(p.mass_std, std)) components.push(`radio:${name}`);
+          else notes.push(fill(C.notes.radio_mass, { name }));
         }
       } else if (type === "nicer") {
         for (const [key, p] of Object.entries(L.nicer.pulsars)) {
@@ -558,11 +574,14 @@
     const enabled = enabledLikelihoods(state);
     const eos = state.eos.type;
     if (enabled.length === 0) warnings.push("Enable at least one likelihood: jester refuses a run without one.");
-    if (enabled.includes("constraints_esym") && !METAMODEL_TYPES.includes(eos)) {
+    if (enabled.includes("constraints_esym") && !likelihoodFitsEOS("constraints_esym", eos)) {
       warnings.push("constraints_esym only works with a metamodel EOS: disable it or pick a metamodel.");
     }
-    if (enabled.includes("constraints_gamma") && eos !== "spectral") {
+    if (enabled.includes("constraints_gamma") && !likelihoodFitsEOS("constraints_gamma", eos)) {
       warnings.push("constraints_gamma only works with the spectral EOS: disable it or pick the spectral EOS.");
+    }
+    if (enabled.includes("chieft") && !likelihoodFitsEOS("chieft", eos)) {
+      warnings.push("chieft needs the break density of a CSE metamodel: disable it or pick Metamodel + CSE or Metamodel + peakCSE.");
     }
     for (const [key, p] of Object.entries(state.likelihoods.nicer.pulsars)) {
       if (p.on && !p.amsterdam && !p.maryland) {
@@ -643,7 +662,6 @@
   }
 
   function buildNotebook(state, data) {
-    const outdir = state.sampler.values[state.sampler.type].output_dir || "./outdir/";
     const cells = [
       markdownCell("# Run jester on a Google Colab GPU\n\n" +
         "This notebook installs [jester](https://github.com/nuclear-multimessenger-astronomy/jester), writes a configuration " +
@@ -676,9 +694,12 @@
         "in the left sidebar, and download files from there. Plots made with `plot_format: png` are shown below."),
       codeCell([
         "import glob",
+        "import yaml",
         "from IPython.display import Image, display",
         "",
-        `OUTDIR = os.path.join(RUN_DIR, ${JSON.stringify(outdir)})`,
+        "with open(os.path.join(RUN_DIR, \"config.yaml\")) as f:",
+        "    sampler_config = yaml.safe_load(f)[\"sampler\"]",
+        "OUTDIR = os.path.join(RUN_DIR, sampler_config.get(\"output_dir\", \"./outdir/\"))",
         "for path in sorted(glob.glob(os.path.join(OUTDIR, \"**\", \"*\"), recursive=True)):",
         "    print(path)",
         "for path in sorted(glob.glob(os.path.join(OUTDIR, \"**\", \"*.png\"), recursive=True)):",
@@ -703,7 +724,7 @@
     COLAB_URL, BUILDER_URL, RUN_DIR, MOCK_JSON, REPO,
     MAIN_FIELDS, HIDDEN_EOS_FIELDS, LIKELIHOOD_ORDER, METAMODEL_TYPES, PRESETS, KNOWN_RADIO_PULSARS,
     PRIOR_DEFAULTS, PRIOR_INFO,
-    defaultState, applyPreset, matchingPreset, defaultGWFlow, chosenGWFlow, priorGroups, splitFields, enabledLikelihoods,
+    defaultState, applyPreset, matchingPreset, defaultGWFlow, chosenGWFlow, priorGroups, splitFields, enabledLikelihoods, likelihoodFitsEOS,
     formatScalar, buildConfigYaml, buildPrior, buildMockJson, buildFiles,
     citationComponents, buildCitations,
     validate, pythonString, buildSetupCell, buildNotebook,

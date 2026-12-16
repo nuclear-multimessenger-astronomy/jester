@@ -26,6 +26,7 @@ from jesterTOV.eos.crust import Crust
 from jesterTOV.inference.citations import CITATIONS, NOTES, load_references
 from jesterTOV.inference.citations.bibtex import HEADER as BIBTEX_HEADER
 from jesterTOV.inference.citations.match import DEFAULT_CHIEFT_FILES
+from jesterTOV.inference.citations.registry import RADIO_MEASUREMENTS
 from jesterTOV.inference.config import schema
 from jesterTOV.inference.data.nicer_analyses import NICER_ANALYSES
 from jesterTOV.inference.data.gw_flows import GW_FLOWS
@@ -120,6 +121,7 @@ def citation_data() -> dict[str, Any]:
         "notes": NOTES,
         "header": list(BIBTEX_HEADER),
         "default_chieft_files": DEFAULT_CHIEFT_FILES,
+        "radio_measurements": RADIO_MEASUREMENTS,
         "bibtex": {k: references[k] for k in sorted(keys)},
     }
 

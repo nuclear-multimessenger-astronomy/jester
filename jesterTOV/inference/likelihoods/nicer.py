@@ -2,40 +2,16 @@ r"""NICER X-ray timing likelihood based on normalizing flows."""
 
 import jax
 import jax.numpy as jnp
-from pathlib import Path
 from jaxtyping import Array, Float
 from jax.scipy.special import logsumexp
 
 from jesterTOV.inference.base.likelihood import LikelihoodBase
+from jesterTOV.inference.data.repo_paths import resolve_repo_path
 from jesterTOV.logging_config import get_logger
 
 from jesterTOV.inference.flows.flow import Flow
 
 logger = get_logger("jester")
-
-#: Repository root, used to resolve flow paths given relative to it.
-_REPO_ROOT = Path(__file__).resolve().parents[3]
-
-
-def _resolve_repo_path(path: str, what: str) -> str:
-    """Resolve ``path`` against the working directory, then the repository root.
-
-    Paths in the documentation are given relative to the root of the JESTER
-    repository (e.g. ``jesterTOV/inference/flows/models/nicer/j0437/stammler``),
-    so that they can be copied into a config file regardless of where the
-    inference is launched from.
-    """
-    candidate = Path(path).expanduser()
-    if candidate.exists():
-        return str(candidate.resolve())
-    if not candidate.is_absolute():
-        repo_candidate = _REPO_ROOT / candidate
-        if repo_candidate.exists():
-            return str(repo_candidate.resolve())
-    raise FileNotFoundError(
-        f"{what} not found: '{path}'. Relative paths are looked up in the working "
-        f"directory and in the JESTER repository root ({_REPO_ROOT})."
-    )
 
 
 def resolve_nicer_model_dir(model_dir: str) -> str:
@@ -57,7 +33,7 @@ def resolve_nicer_model_dir(model_dir: str) -> str:
     FileNotFoundError
         If the directory exists in none of these locations.
     """
-    return _resolve_repo_path(model_dir, "NICER flow directory")
+    return resolve_repo_path(model_dir, "NICER flow directory")
 
 
 class NICERLikelihood(LikelihoodBase):

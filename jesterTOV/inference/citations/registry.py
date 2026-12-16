@@ -132,6 +132,13 @@ def _gw_flow_citations() -> dict[str, tuple[Reference, ...]]:
     return citations
 
 
+#: Mass [Msun] and 1-sigma uncertainty that the papers of each ``radio:<pulsar>``
+#: component report. Another mass for the same pulsar gives a note instead.
+RADIO_MEASUREMENTS: dict[str, tuple[float, float]] = {
+    "J1614-2230": (1.937, 0.014),
+    "J0740+6620": (2.08, 0.07),
+}
+
 #: Papers to cite for each component of a configuration.
 CITATIONS: dict[str, tuple[Reference, ...]] = {
     "jester": (
@@ -199,11 +206,6 @@ CITATIONS: dict[str, tuple[Reference, ...]] = {
         ),
         Reference("Fonseca:2021wxt", "mass of PSR J0740+6620 used by jester"),
     ),
-    "radio:J0348+0432": (
-        Reference(
-            "Antoniadis:2013pzd", "mass measurement of PSR J0348+0432 (radio timing)"
-        ),
-    ),
     **_nicer_citations(),
     # GW events (discovery papers) and, below, the flow chosen for each event.
     "gw:GW170817": (
@@ -228,6 +230,7 @@ CITATIONS: dict[str, tuple[Reference, ...]] = {
 NOTES: dict[str, str] = {
     "crust": "No reference known for the crust '{name}': cite the source of its table.",
     "radio": "No reference known for the radio pulsar '{name}': cite the paper of its mass measurement.",
+    "radio_mass": "No reference known for the mass you use for the radio pulsar '{name}': cite the paper of its mass measurement.",
     "nicer": "No reference known for the NICER flow '{path}' of {name}: cite the paper of its posterior samples.",
     "gw": "The GW event '{name}' uses your own posterior samples or flow: cite the paper of those samples.",
     "chieft": "The chiEFT likelihood uses your own pressure band: cite the calculations behind it.",
