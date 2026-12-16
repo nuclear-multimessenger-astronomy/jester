@@ -529,11 +529,16 @@
   const MISSING_REFERENCE_URL =
     "https://github.com/nuclear-multimessenger-astronomy/jester/issues/new?template=missing_reference.yml";
 
-  // The files shown in the tabs: those the run needs, plus the BibTeX of the
-  // papers to cite. references.bib stays out of buildFiles, so the Colab cell
-  // and the notebook carry only the run files.
-  function shownFiles() {
-    return { ...core.buildFiles(state, data), "references.bib": core.buildCitations(state, data) };
+  /** Download every tab that is a file, so all but the notebook cell. */
+  function downloadFiles() {
+    for (const [name, text] of Object.entries(core.buildTabs(state, data))) {
+      if (name !== core.CELL_TAB) download(name, text);
+    }
+  }
+
+  function downloadActiveTab() {
+    const name = activeTab === core.CELL_TAB ? "notebook_cell.py" : activeTab;
+    download(name, core.buildTabs(state, data)[activeTab]);
   }
 
   function download(name, text, type = "text/plain") {
@@ -578,9 +583,9 @@
           h("span", { class: "jcb-shiny-icon" }, "▶"), "Run it on Google Colab"),
         h("div", { class: "jcb-cta-side" },
           h("button", { type: "button", class: "jcb-btn", onclick: () => download("jester_run.ipynb", core.buildNotebook(state, data), "application/json") }, "Download notebook"),
-          h("button", { type: "button", class: "jcb-btn", onclick: () => { for (const [n, t] of Object.entries(shownFiles())) download(n, t); } }, "Download files"))),
+          h("button", { type: "button", class: "jcb-btn", onclick: downloadFiles }, "Download files"))),
       h("ol", { class: "jcb-steps-colab" },
-        h("li", {}, "The button copies a cell with your files and opens the jester Colab notebook in a new tab."),
+        h("li", {}, "The button copies a cell with your files (see \"Notebook cell\" below for its contents) and opens the jester Colab notebook in a new tab, where you can paste the contents of your config and prior files."),
         h("li", {}, "In Colab, pick the free T4 GPU (Runtime > Change runtime type)."),
         h("li", {}, "Replace the contents of cell 2, \"Your configuration\", with your clipboard, then choose Runtime > Run all.")),
       h("p", { class: "jcb-muted" }, "Prefer no copy and paste? Download the notebook and open it in Colab with File > Upload notebook: your configuration is already inside."),
@@ -588,7 +593,7 @@
       h("div", { class: "jcb-code" },
         h("div", { class: "jcb-code-actions" },
           h("button", { type: "button", class: "jcb-btn-small", onclick: copyActiveFile }, "Copy"),
-          h("button", { type: "button", class: "jcb-btn-small", onclick: () => download(activeTab, shownFiles()[activeTab]) }, "Download")),
+          h("button", { type: "button", class: "jcb-btn-small", onclick: downloadActiveTab }, "Download")),
         h("pre", {}, h("code", { id: "jcb-code" }))),
       h("p", { class: "jcb-muted", id: "jcb-bib-note", hidden: true },
         "The papers to cite in work that uses this configuration, as BibTeX from INSPIRE-HEP. ",
@@ -597,6 +602,10 @@
         "Note: we try our best to keep these references complete and up to date. ",
         "If you spot a reference with wrong information or think a reference is missing, please ",
         h("a", { href: MISSING_REFERENCE_URL, target: "_blank", rel: "noopener" }, "open an issue"), "."),
+      h("p", { class: "jcb-muted", id: "jcb-cell-note", hidden: true },
+        "The cell that \"Run it on Google Colab\" copies: it writes the files of your run. ",
+        "Paste it over cell 2, \"Your configuration\", of the ",
+        h("a", { href: core.COLAB_URL, target: "_blank", rel: "noopener" }, "jester Colab notebook"), "."),
       h("p", { class: "jcb-muted", id: "jcb-run-note" }, "Run it locally with ", h("code", {}, "run_jester_inference config.yaml"),
         " in the directory that holds the files. Unsure about a field? See the ", docLink("inference/yaml_reference.html", "YAML reference"), "."));
     return replace("jcb-output", root);
@@ -604,7 +613,7 @@
 
   async function copyActiveFile() {
     const name = activeTab;
-    const ok = await copyText(shownFiles()[name]);
+    const ok = await copyText(core.buildTabs(state, data)[name]);
     toast(ok ? `Copied ${name}` : `Could not copy ${name}: download it instead.`);
   }
 
@@ -617,7 +626,7 @@
 
   function update() {
     saveState();
-    const files = shownFiles();
+    const files = core.buildTabs(state, data);
     if (!(activeTab in files)) activeTab = "config.yaml";
 
     const tabs = document.getElementById("jcb-tabs");
@@ -628,6 +637,7 @@
     }, name)));
     document.getElementById("jcb-code").textContent = files[activeTab];
     document.getElementById("jcb-bib-note").hidden = activeTab !== "references.bib";
+    document.getElementById("jcb-cell-note").hidden = activeTab !== core.CELL_TAB;
     document.getElementById("jcb-run-note").hidden = activeTab !== "config.yaml";
 
     const warnings = core.validate(state, data);

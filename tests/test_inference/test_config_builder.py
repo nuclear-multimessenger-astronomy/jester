@@ -120,7 +120,7 @@ def builder_data(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def run_builder(builder_data: Path, edit: str) -> dict:
-    """Files, citations and warnings after the JavaScript ``edit`` of the state ``s``."""
+    """Files, citations, warnings and tabs after the JavaScript ``edit`` of the state ``s``."""
     script = f"""
         const [corePath, dataPath] = process.argv.slice(1);
         const core = require(corePath), data = require(dataPath);
@@ -130,6 +130,8 @@ def run_builder(builder_data: Path, edit: str) -> dict:
           config: core.buildConfigYaml(s, data),
           citations: core.buildCitations(s, data),
           warnings: core.validate(s, data),
+          files: core.buildFiles(s, data),
+          tabs: Object.entries(core.buildTabs(s, data)),
         }}));
     """
     result = subprocess.run(
@@ -185,3 +187,27 @@ def test_builder_warns_about_chieft_without_a_break_density(
 ) -> None:
     warnings = run_builder(builder_data, f"s.eos.type = '{eos}';")["warnings"]
     assert any("chieft" in w for w in warnings) is not supported
+
+
+@needs_node
+@pytest.mark.parametrize("mock_data", [False, True])
+def test_notebook_cell_tab_writes_the_run_files(
+    builder_data: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mock_data: bool,
+) -> None:
+    """The third tab is a cell that writes exactly the files of the run."""
+    enable = "s.likelihoods.mock_mr.enabled = true;" if mock_data else ""
+    built = run_builder(builder_data, enable)
+    names = [name for name, _ in built["tabs"]]
+    assert names[:3] == ["config.yaml", "prior.prior", "Notebook cell"]
+    assert names[-1] == "references.bib"
+    assert len(built["files"]) == (3 if mock_data else 2)
+
+    cell = dict(built["tabs"])["Notebook cell"]
+    run_dir_line = next(x for x in cell.splitlines() if x.startswith("RUN_DIR = "))
+    monkeypatch.chdir(tmp_path)  # restores the directory that the cell changes
+    exec(cell.replace(run_dir_line, f"RUN_DIR = {str(tmp_path / 'run')!r}"), {})
+    written = {p.name: p.read_text() for p in (tmp_path / "run").iterdir()}
+    assert written == built["files"]
